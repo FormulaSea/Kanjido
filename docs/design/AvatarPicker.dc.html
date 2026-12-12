@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Kanjidō – profil fotoğrafı seç</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=Inter+Tight:wght@500;600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;600&family=Klee+One:wght@400;600&family=Noto+Serif+JP:wght@400;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1E1A15}a:hover{color:#B4471B}
+button,input{font-family:inherit}
+button{cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 1280px; display: flex; flex-direction: column; background: #F3EDE1; font-family: Inter, -apple-system, sans-serif; font-size: 13.5px; line-height: 1.45; color: #1E1A15; overflow: hidden">
+
+<header style="height: 56px; flex-shrink: 0; display: flex; align-items: center; gap: 4px; padding: 0 16px 0 4px; box-sizing: border-box">
+<a href="Profile.dc.html" aria-label="Kapat" style="width: 44px; height: 44px; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #1E1A15">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+</a>
+<span style="flex: 1; font-family: 'Inter Tight', Inter, sans-serif; font-size: 18px; line-height: 1.3; font-weight: 500; letter-spacing: -0.01em">Profil fotoğrafı</span>
+</header>
+
+<main style="flex: 1; min-height: 0; overflow-y: auto; padding: 8px 16px 16px; box-sizing: border-box; display: flex; flex-direction: column">
+
+<div style="display: flex; flex-direction: column; align-items: center; gap: 4px; padding-bottom: 8px">
+<span style="padding: 4px; border-radius: 999px; border: 1px dashed #CDC2AD; display: flex">
+<dc-import name="Avatar" kind="{{sel}}" kanji="{{kanji}}" tint="{{tint}}" size="{{s120}}" hint-size="120px,120px"></dc-import>
+</span>
+<div style="margin-top: 6px; font-family: 'Inter Tight', Inter, sans-serif; font-size: 20px; line-height: 1.25; font-weight: 500; letter-spacing: -0.01em">{{selName}}</div>
+<div lang="ja" style="font-family: 'BIZ UDPGothic', sans-serif; font-size: 13px; color: #655C4E">{{selSub}}</div>
+</div>
+
+<div style="margin-top: 20px; border-top: 1px solid #1E1A15; padding-top: 14px; display: flex; align-items: baseline; justify-content: space-between">
+<h2 style="margin: 0; font-family: 'Inter Tight', Inter, sans-serif; font-size: 22px; line-height: 1.2; font-weight: 500; letter-spacing: -0.015em">Manzaralar</h2>
+<span lang="ja" style="font-family: 'Noto Serif JP', serif; font-size: 12px; color: #655C4E">風景</span>
+</div>
+<div role="group" aria-label="Manzaralar" style="margin-top: 12px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px">
+<sc-for list="{{scenes}}" as="item" hint-placeholder-count="6">
+<button type="button" onClick="{{item.pick}}" aria-pressed="{{item.pressed}}" style="border: 0; padding: 0; background: transparent; display: flex; flex-direction: column; align-items: center; gap: 6px; color: #1E1A15">
+<span style="padding: 3px; border-radius: 999px; box-shadow: {{item.ring}}; display: flex">
+<dc-import name="Avatar" kind="{{item.kind}}" size="{{s80}}" hint-size="80px,80px"></dc-import>
+</span>
+<span style="display: flex; flex-direction: column; align-items: center"><span style="font-size: 13px; line-height: 1.35; font-weight: 600">{{item.name}}</span><span lang="ja" style="font-family: 'BIZ UDPGothic', sans-serif; font-size: 11px; line-height: 1.35; color: #655C4E">{{item.jp}}</span></span>
+</button>
+</sc-for>
+</div>
+
+<div style="margin-top: 24px; border-top: 1px solid #1E1A15; padding-top: 14px; display: flex; align-items: baseline; justify-content: space-between">
+<h2 style="margin: 0; font-family: 'Inter Tight', Inter, sans-serif; font-size: 22px; line-height: 1.2; font-weight: 500; letter-spacing: -0.015em">Kültür</h2>
+<span lang="ja" style="font-family: 'Noto Serif JP', serif; font-size: 12px; color: #655C4E">文化</span>
+</div>
+<div role="group" aria-label="Kültürel ögeler" style="margin-top: 12px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px">
+<sc-for list="{{culture}}" as="item" hint-placeholder-count="6">
+<button type="button" onClick="{{item.pick}}" aria-pressed="{{item.pressed}}" style="border: 0; padding: 0; background: transparent; display: flex; flex-direction: column; align-items: center; gap: 6px; color: #1E1A15">
+<span style="padding: 3px; border-radius: 999px; box-shadow: {{item.ring}}; display: flex">
+<dc-import name="Avatar" kind="{{item.kind}}" size="{{s80}}" hint-size="80px,80px"></dc-import>
+</span>
+<span style="display: flex; flex-direction: column; align-items: center"><span style="font-size: 13px; line-height: 1.35; font-weight: 600">{{item.name}}</span><span lang="ja" style="font-family: 'BIZ UDPGothic', sans-serif; font-size: 11px; line-height: 1.35; color: #655C4E">{{item.jp}}</span></span>
+</button>
+</sc-for>
+</div>
+
+<div style="margin-top: 24px; border-top: 1px solid #1E1A15; padding-top: 14px; display: flex; align-items: baseline; justify-content: space-between">
+<h2 style="margin: 0; font-family: 'Inter Tight', Inter, sans-serif; font-size: 22px; line-height: 1.2; font-weight: 500; letter-spacing: -0.015em">Sevdiğin kanji</h2>
+<span lang="ja" style="font-family: 'Noto Serif JP', serif; font-size: 12px; color: #655C4E">好きな漢字</span>
+</div>
+<div role="group" aria-label="Kanji önerileri" style="margin-top: 12px; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px">
+<sc-for list="{{favs}}" as="item" hint-placeholder-count="6">
+<button type="button" onClick="{{item.pick}}" aria-pressed="{{item.pressed}}" aria-label="{{item.label}}" style="border: 0; padding: 0; background: transparent; display: flex; justify-content: center">
+<span style="padding: 2px; border-radius: 999px; box-shadow: {{item.ring}}; display: flex">
+<dc-import name="Avatar" kind="kanji" kanji="{{item.k}}" tint="{{tint}}" size="{{s48}}" hint-size="48px,48px"></dc-import>
+</span>
+</button>
+</sc-for>
+</div>
+
+<div style="margin-top: 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px">
+<label for="kanjiInput" style="font-weight: 500">Kendi kanjini yaz</label>
+<input id="kanjiInput" type="text" lang="ja" value="{{kanjiInput}}" onChange="{{onKanji}}" placeholder="字" style="width: 64px; height: 48px; box-sizing: border-box; border: 1px solid #CDC2AD; border-radius: 8px; background: #FCF9F2; color: #1E1A15; text-align: center; font-family: 'Klee One', serif; font-size: 26px; font-weight: 600">
+</div>
+
+<div style="margin-top: 14px; display: flex; align-items: center; justify-content: space-between; gap: 8px">
+<span style="font-weight: 500">Mühür rengi</span>
+<div role="group" aria-label="Mühür rengi" style="display: flex">
+<sc-for list="{{tints}}" as="tn" hint-placeholder-count="5">
+<button type="button" onClick="{{tn.pick}}" aria-label="{{tn.name}}" aria-pressed="{{tn.pressed}}" style="width: 44px; height: 44px; border: 0; background: transparent; padding: 0; display: flex; align-items: center; justify-content: center"><span style="width: 26px; height: 26px; border-radius: 999px; background: {{tn.bg}}; box-shadow: {{tn.ring}}"></span></button>
+</sc-for>
+</div>
+</div>
+</main>
+
+<div style="flex-shrink: 0; padding: 12px 16px 18px; border-top: 1px solid #E1D8C6; display: flex; gap: 8px">
+<a href="Profile.dc.html" style="flex: 1; height: 46px; border-radius: 8px; background: #1E1A15; color: #F3EDE1; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 500; text-decoration: none">Kaydet</a>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1280}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { sel: 'fuji', kanjiInput: '', kanji: '道', tint: 'shu' };
+  }
+  renderVals() {
+    const st = this.state;
+    const ring = (on) => on ? '0 0 0 2px #1E1A15' : 'none';
+    const info = {
+      fuji: ['Fuji dağı', '富士山 · Yamanashi / Shizuoka'],
+      kyoto: ['Kyoto pagodası', '京都 · Kansai'],
+      miyajima: ['Miyajima', '宮島 · Hiroshima'],
+      hokkaido: ['Furano', '富良野 · Hokkaido'],
+      okinawa: ['Okinawa kıyısı', '沖縄 · Ryūkyū adaları'],
+      tokyo: ['Tokyo gecesi', '東京 · Kantō'],
+      tsuru: ['Origami turna', '折鶴 · orizuru'],
+      koi: ['Koi balığı', '鯉 · koi'],
+      daruma: ['Daruma', 'だるま · dilek bebeği'],
+      chochin: ['Chōchin feneri', '提灯 · chōchin'],
+      sakura: ['Sakura dalı', '桜 · sakura'],
+      seigaiha: ['Seigaiha dalgası', '青海波 · seigaiha']
+    };
+    const short = {
+      fuji: ['Fuji', '富士山'], kyoto: ['Kyoto', '京都'], miyajima: ['Miyajima', '宮島'],
+      hokkaido: ['Furano', '富良野'], okinawa: ['Okinawa', '沖縄'], tokyo: ['Tokyo', '東京'],
+      tsuru: ['Turna', '折鶴'], koi: ['Koi', '鯉'], daruma: ['Daruma', 'だるま'],
+      chochin: ['Fener', '提灯'], sakura: ['Sakura', '桜'], seigaiha: ['Dalga', '青海波']
+    };
+    const tile = (kind) => ({
+      kind, name: short[kind][0], jp: short[kind][1],
+      pressed: st.sel === kind ? 'true' : 'false',
+      ring: ring(st.sel === kind),
+      pick: () => this.setState({ sel: kind })
+    });
+    const tintList = [
+      ['washi', 'Washi', '#F3EDE1'], ['shu', 'Shu kırmızısı', '#B4471B'], ['ai', 'Ai çividi', '#14213A'],
+      ['matcha', 'Matcha', '#4F6B1E'], ['sumi', 'Sumi mürekkebi', '#1E1A15']
+    ];
+    const isKanji = st.sel === 'kanji';
+    return {
+      sel: st.sel, kanji: st.kanji, tint: st.tint, kanjiInput: st.kanjiInput,
+      s120: 120, s80: 80, s48: 48,
+      selName: isKanji ? 'Kanji mührü: ' + st.kanji : info[st.sel][0],
+      selSub: isKanji ? '好きな漢字 · sevdiğin kanji' : info[st.sel][1],
+      scenes: ['fuji', 'kyoto', 'miyajima', 'hokkaido', 'okinawa', 'tokyo'].map(tile),
+      culture: ['tsuru', 'koi', 'daruma', 'chochin', 'sakura', 'seigaiha'].map(tile),
+      favs: ['道', '夢', '和', '心', '力', '空'].map((k) => {
+        const on = isKanji && st.kanji === k;
+        return { k, label: 'Kanji avatarı ' + k, pressed: on ? 'true' : 'false', ring: ring(on),
+          pick: () => this.setState({ sel: 'kanji', kanji: k, kanjiInput: '' }) };
+      }),
+      tints: tintList.map(([id, name, bg]) => ({
+        name, bg, pressed: st.tint === id ? 'true' : 'false',
+        ring: st.tint === id ? '0 0 0 2px #F3EDE1, 0 0 0 4px #1E1A15' : 'inset 0 0 0 1px #CDC2AD',
+        pick: () => this.setState({ tint: id, sel: 'kanji' })
+      })),
+      onKanji: (e) => {
+        const chars = Array.from(e.target.value || '');
+        const last = chars.length ? chars[chars.length - 1] : '';
+        this.setState(last ? { kanjiInput: last, kanji: last, sel: 'kanji' } : { kanjiInput: '' });
+      }
+    };
+  }
+}
+</script>
+</body>
+</html>
