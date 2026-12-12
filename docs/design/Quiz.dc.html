@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Kanjidō – N5 testi</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=Inter+Tight:wght@500;600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;600&family=Klee+One:wght@400;600&family=Source+Serif+4:wght@400;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1E1A15}a:hover{color:#B4471B}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 900px; display: flex; flex-direction: column; background: #F3EDE1; font-family: Inter, -apple-system, sans-serif; font-size: 13.5px; line-height: 1.45; color: #1E1A15; overflow: hidden">
+
+<header style="height: 56px; flex-shrink: 0; display: flex; align-items: center; gap: 4px; padding: 0 16px 0 4px; box-sizing: border-box">
+<a href="Levels.dc.html" aria-label="Testi kapat" style="width: 44px; height: 44px; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #1E1A15">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+</a>
+<span style="flex: 1; font-family: 'Inter Tight', Inter, sans-serif; font-size: 18px; line-height: 1.3; font-weight: 500; letter-spacing: -0.01em">N5 testi</span>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 500">3 / 10</span>
+</header>
+<div style="height: 2px; flex-shrink: 0; background: #E1D8C6"><div style="width: 30%; height: 2px; background: #1E1A15"></div></div>
+
+<main style="flex: 1; min-height: 0; overflow-y: auto; padding: 20px 16px 12px; box-sizing: border-box; display: flex; flex-direction: column">
+
+<div style="font-family: 'JetBrains Mono', monospace; font-size: 13px; line-height: 1.4; font-weight: 600; color: #B4471B">S3 <span style="font-size: 12px; font-weight: 500; letter-spacing: 0.04em">· OKUNUŞ</span></div>
+
+<section style="margin-top: 10px; background: #FCF9F2; border: 1px solid #E1D8C6; border-radius: 10px; padding: 16px 18px">
+<p style="margin: 0; font-family: 'Source Serif 4', serif; font-size: 17px; line-height: 1.6">Altı çizili kelime nasıl okunur?</p>
+<p lang="ja" style="margin: 10px 0 0; font-family: 'Klee One', serif; font-size: 24px; line-height: 1.6; font-weight: 600"><span style="text-decoration: underline; text-decoration-color: #B4471B; text-decoration-thickness: 2px; text-underline-offset: 6px">来月</span>、日本へ行きます。</p>
+<p style="margin: 6px 0 0; font-size: 13px; font-weight: 500; color: #655C4E">Okunuş · <span lang="ja" style="font-family: 'BIZ UDPGothic', sans-serif">来 · 月</span> · N5</p>
+</section>
+
+<div role="group" aria-label="Seçenekler" style="margin-top: 16px; display: flex; flex-direction: column; gap: 8px">
+<sc-for list="{{options}}" as="opt" hint-placeholder-count="4">
+<sc-if value="{{opt.neutral}}" hint-placeholder-val="{{true}}">
+<button type="button" onClick="{{opt.pick}}" style="height: 54px; padding: 0 16px; border: 1px solid #CDC2AD; border-radius: 8px; background: #FCF9F2; color: #1E1A15; display: flex; align-items: center; gap: 14px; text-align: left">
+<span style="width: 14px; font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 600; color: #B4471B">{{opt.letter}}</span>
+<span lang="ja" style="flex: 1; font-family: 'BIZ UDPGothic', sans-serif; font-size: 18px">{{opt.text}}</span>
+</button>
+</sc-if>
+<sc-if value="{{opt.right}}" hint-placeholder-val="{{false}}">
+<button type="button" onClick="{{opt.pick}}" style="height: 54px; padding: 0 16px; border: 1px solid #2F6E3F; border-radius: 8px; background: #E3EBDA; color: #1E1A15; display: flex; align-items: center; gap: 14px; text-align: left">
+<span style="width: 14px; font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 600; color: #2F6E3F">{{opt.letter}}</span>
+<span lang="ja" style="flex: 1; font-family: 'BIZ UDPGothic', sans-serif; font-size: 18px; font-weight: 700">{{opt.text}}</span>
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2F6E3F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Doğru cevap"><path d="M5 12.5 10 17 19 7"/></svg>
+</button>
+</sc-if>
+<sc-if value="{{opt.wrong}}" hint-placeholder-val="{{false}}">
+<button type="button" onClick="{{opt.pick}}" style="height: 54px; padding: 0 16px; border: 1px solid #A6301F; border-radius: 8px; background: #F2DED6; color: #1E1A15; display: flex; align-items: center; gap: 14px; text-align: left">
+<span style="width: 14px; font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 600; color: #A6301F">{{opt.letter}}</span>
+<span lang="ja" style="flex: 1; font-family: 'BIZ UDPGothic', sans-serif; font-size: 18px">{{opt.text}}</span>
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#A6301F" stroke-width="2" stroke-linecap="round" role="img" aria-label="Senin cevabın, yanlış"><path d="M6 6l12 12M18 6 6 18"/></svg>
+</button>
+</sc-if>
+</sc-for>
+</div>
+
+<sc-if value="{{answered}}" hint-placeholder-val="{{true}}">
+<div style="margin-top: 16px; border-top: 1px solid #E1D8C6; padding-top: 12px">
+<sc-if value="{{gotIt}}" hint-placeholder-val="{{true}}"><div style="font-weight: 600; color: #2F6E3F">Doğru.</div></sc-if>
+<sc-if value="{{missed}}" hint-placeholder-val="{{false}}"><div style="font-weight: 600; color: #A6301F">Doğru cevap: らいげつ</div></sc-if>
+<p style="margin: 4px 0 0; color: #3A342B"><span lang="ja" style="font-family: 'BIZ UDPGothic', sans-serif">来</span> burada ライ, <span lang="ja" style="font-family: 'BIZ UDPGothic', sans-serif">月</span> ゲツ okunur: <span lang="ja" style="font-family: 'BIZ UDPGothic', sans-serif">来月</span> = gelecek ay. Cümle: “Gelecek ay Japonya'ya gidiyorum.”</p>
+</div>
+</sc-if>
+
+<div style="flex: 1; min-height: 16px"></div>
+<a href="QuizKanji.dc.html" style="height: 46px; border-radius: 8px; background: #1E1A15; color: #F3EDE1; font-size: 15px; font-weight: 500; display: flex; align-items: center; justify-content: center; text-decoration: none">Sonraki soru</a>
+<a href="Levels.dc.html" style="margin-top: 8px; height: 44px; display: flex; align-items: center; justify-content: center; font-size: 13.5px; font-weight: 500; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: #CDC2AD">Testi bitir</a>
+</main>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { picked: 'a' };
+  }
+  renderVals() {
+    const picked = this.state.picked;
+    const opts = [
+      { id: 'a', letter: 'A', text: 'らいげつ', correct: true },
+      { id: 'b', letter: 'B', text: 'らいつき', correct: false },
+      { id: 'c', letter: 'C', text: 'くるげつ', correct: false },
+      { id: 'd', letter: 'D', text: 'こんげつ', correct: false }
+    ];
+    const answered = picked !== null;
+    const pickedOpt = opts.find((o) => o.id === picked);
+    return {
+      answered,
+      gotIt: !!(pickedOpt && pickedOpt.correct),
+      missed: !!(pickedOpt && !pickedOpt.correct),
+      options: opts.map((o) => {
+        const right = answered && o.correct;
+        const wrong = answered && o.id === picked && !o.correct;
+        return { ...o, right, wrong, neutral: !right && !wrong, pick: () => this.setState({ picked: o.id }) };
+      })
+    };
+  }
+}
+</script>
+</body>
+</html>
