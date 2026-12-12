@@ -19,7 +19,10 @@ class Updater {
 
   /// CI'da `--dart-define=BUILD_NUMBER=<run>` ile gömülür; yerel derlemede 0 (denetim yapılmaz).
   static const build = int.fromEnvironment('BUILD_NUMBER');
-  static const repo = String.fromEnvironment('UPDATE_REPO', defaultValue: 'FormulaSea/kanjido-releases');
+  static const repo = String.fromEnvironment('UPDATE_REPO', defaultValue: 'FormulaSea/FormulaSea-Releases-Repo');
+
+  /// Ortak sürüm reposunda bu uygulamanın sürümleri bu önekle etiketlenir.
+  static const tagPrefix = 'kanjido-';
   static bool shownThisLaunch = false;
 
   static int _num(String tag) => int.tryParse(RegExp(r'(\d+)$').firstMatch(tag)?.group(1) ?? '') ?? 0;
@@ -28,13 +31,17 @@ class Updater {
     if (build == 0 && !force) return null;
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 8);
     try {
-      final req = await client.getUrl(Uri.parse('https://api.github.com/repos/$repo/releases/latest'));
+      final req = await client.getUrl(Uri.parse('https://api.github.com/repos/$repo/releases?per_page=30'));
       req.headers.set(HttpHeaders.userAgentHeader, 'Kanjido/$build');
       req.headers.set(HttpHeaders.acceptHeader, 'application/vnd.github+json');
       final res = await req.close().timeout(const Duration(seconds: 10));
       if (res.statusCode != 200) return null;
-      final j = jsonDecode(await res.transform(utf8.decoder).join()) as Map<String, dynamic>;
-      final n = _num(j['tag_name'] as String? ?? '');
+      final all = (jsonDecode(await res.transform(utf8.decoder).join()) as List).cast<Map<String, dynamic>>();
+      final mine = all.where((r) => (r['tag_name'] as String? ?? '').startsWith(tagPrefix) && r['draft'] != true).toList()
+        ..sort((a, b) => _num(b['tag_name'] as String).compareTo(_num(a['tag_name'] as String)));
+      if (mine.isEmpty) return null;
+      final j = mine.first;
+      final n = _num(j['tag_name'] as String);
       if (n <= build) return null;
       final assets = (j['assets'] as List? ?? []).cast<Map<String, dynamic>>();
       final apk = assets.where((a) => (a['name'] as String? ?? '').endsWith('.apk')).firstOrNull;

@@ -64,7 +64,7 @@ jobs:
           flutter build apk --release --target-platform android-arm64 \
             --build-number=${{ github.run_number }} \
             --dart-define=BUILD_NUMBER=${{ github.run_number }} \
-            --dart-define=UPDATE_REPO=FormulaSea/kanjido-releases
+            --dart-define=UPDATE_REPO=FormulaSea/FormulaSea-Releases-Repo
 
       - name: Yayınla
         env:
@@ -84,10 +84,16 @@ jobs:
           GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
         run: |
           if [ -z "$GH_TOKEN" ]; then echo "RELEASES_TOKEN yok: uygulama içi güncelleme yayınlanmadı."; exit 0; fi
+          REPO=FormulaSea/FormulaSea-Releases-Repo
+          # Boş repoya sürüm eklenemez: ilk seferde README oluştur.
+          if ! gh api "repos/$REPO/commits?per_page=1" >/dev/null 2>&1; then
+            printf '# FormulaSea sürümleri\n\nUygulamaların APK dosyaları. Kanjidō sürümleri `kanjido-N` etiketiyle.\n' > README.md
+            gh api -X PUT "repos/$REPO/contents/README.md" -f message="README" -f content="$(base64 -w0 README.md)"
+          fi
           git log -1 --pretty=%B | sed '/^$/d;/Co-Authored-By/d' > notes.txt
           APK=$(ls Kanjido-flutter-*.apk)
-          gh release create "build-${{ github.run_number }}" "$APK" \
-            --repo FormulaSea/kanjido-releases \
+          gh release create "kanjido-${{ github.run_number }}" "$APK" \
+            --repo "$REPO" \
             --title "Kanjidō · yapı ${{ github.run_number }}" \
             --notes-file notes.txt
 
