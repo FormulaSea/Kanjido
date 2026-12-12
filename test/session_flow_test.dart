@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kanjido/data.dart';
 import 'package:kanjido/main.dart';
 import 'package:kanjido/state.dart';
+import 'package:kanjido/widgets/avatar.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Günlük dersin baştan sona çalıştığını doğrular: Öğren → Yaz → Tekrar → Test → Bitti.
@@ -98,7 +99,7 @@ void main() {
       await tester.tap(find.text(tab).last);
       await tester.pumpAndSettle();
     }
-    await tester.tap(find.bySemanticsLabel('Profil'));
+    await tester.tap(find.byType(AvatarView).first);
     await tester.pumpAndSettle();
     expect(find.text('Tema'), findsOneWidget);
     await tap(tester, find.text('Sakura'));
