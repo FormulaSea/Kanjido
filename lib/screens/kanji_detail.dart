@@ -53,17 +53,17 @@ class _KanjiLessonState extends State<KanjiLesson> {
   @override
   void initState() {
     super.initState();
-    if (widget.autoplay) WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) setState(() => _play++);
-    });
+    if (widget.autoplay) _replay();
   }
 
+  void _replay() => WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() => _play++);
+      });
+
   @override
-  void didUpdateWidget(KanjiLesson old) {
-    super.didUpdateWidget(old);
-    if (old.kanji.c != widget.kanji.c && widget.autoplay) WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) setState(() => _play++);
-    });
+  void didUpdateWidget(KanjiLesson oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.kanji.c != widget.kanji.c && widget.autoplay) _replay();
   }
 
   @override

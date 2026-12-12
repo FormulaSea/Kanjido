@@ -40,9 +40,9 @@ class WritingPadState extends State<WritingPad> {
   }
 
   @override
-  void didUpdateWidget(WritingPad old) {
-    super.didUpdateWidget(old);
-    if (old.char != widget.char) {
+  void didUpdateWidget(WritingPad oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.char != widget.char) {
       _load();
       _clear();
     }
@@ -116,9 +116,15 @@ class WritingPadState extends State<WritingPad> {
                         () => _ImmediatePan(),
                         (r) => r
                           ..dragStartBehavior = DragStartBehavior.down
-                          ..onStart = (d) => setState(() => _live = [d.localPosition * scale])
-                          ..onUpdate = (d) => setState(() => _live = [..._live, d.localPosition * scale])
-                          ..onEnd = (_) => _end(),
+                          ..onStart = (d) {
+                            setState(() => _live = [d.localPosition * scale]);
+                          }
+                          ..onUpdate = (d) {
+                            setState(() => _live = [..._live, d.localPosition * scale]);
+                          }
+                          ..onEnd = (_) {
+                            _end();
+                          },
                       ),
                     },
                     child: CustomPaint(
