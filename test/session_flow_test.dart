@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kanjido/data.dart';
 import 'package:kanjido/main.dart';
 import 'package:kanjido/planner.dart';
+import 'package:kanjido/screens/update_screen.dart';
+import 'package:kanjido/update.dart';
 import 'package:kanjido/state.dart';
 import 'package:kanjido/widgets/avatar.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -124,5 +126,47 @@ void main() {
     expect(state.name, 'Kerem');
     await tap(tester, find.text('Sakura'));
     expect(state.themeId, 'sakura');
+  });
+
+  for (final (name, size) in [('tablet dikey', const Size(1600, 2560)), ('tablet yatay', const Size(2560, 1600))]) {
+    testWidgets('$name düzeni taşmadan açılır', (tester) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 2;
+      addTearDown(tester.view.reset);
+      SharedPreferences.setMockInitialValues({});
+      final state = await AppState.load();
+      state.update((s) {
+        s.name = 'Deniz';
+        s.autoSpeak = false;
+      });
+      await tester.pumpWidget(AppScope(state: state, child: const KanjidoApp()));
+      await tester.pumpAndSettle();
+      expect(find.text('Kanjidō'), findsWidgets);
+      for (final tab in ['Seviyeler', 'Tekrar', 'Yazılış', 'Bugün']) {
+        await tester.tap(find.text(tab).first);
+        await tester.pumpAndSettle();
+      }
+      await tap(tester, find.text('Bugünkü çalışmaya başla'));
+      await tap(tester, find.text('Sonraki kanji'));
+      await tap(tester, find.byTooltip('Kapat'));
+      await tester.tap(find.text('Yazılış').first);
+      await tester.pumpAndSettle();
+      await tap(tester, find.text('İzle'));
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('güncelleme ekranı', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final state = await AppState.load();
+    state.update((s) => s.name = 'Deniz');
+    await tester.pumpWidget(AppScope(
+      state: state,
+      child: MaterialApp(home: UpdateScreen(info: const UpdateInfo(build: 9, url: 'https://example.com/a.apk', notes: 'Yenilikler', size: 23068672))),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Yeni sürüm hazır'), findsOneWidget);
+    expect(find.text('Şimdi güncelle'), findsOneWidget);
+    expect(find.textContaining('22 MB'), findsOneWidget);
   });
 }
