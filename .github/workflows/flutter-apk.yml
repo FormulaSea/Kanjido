@@ -47,6 +47,18 @@ jobs:
       - name: Testler
         run: flutter test
 
+      - name: Sabit imza anahtarı (varsa)
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_DEBUG_KEYSTORE }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            mkdir -p ~/.android
+            echo "$KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore
+            echo "Sabit anahtar kullanılıyor: güncellemeler eski sürümün üzerine kurulur."
+          else
+            echo "ANDROID_DEBUG_KEYSTORE yok: her derleme farklı anahtarla imzalanır."
+          fi
+
       - name: APK
         run: flutter build apk --release --target-platform android-arm64
 
