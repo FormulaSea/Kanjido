@@ -61,9 +61,19 @@ class ProfileScreen extends StatelessWidget {
           const SizedBox(width: 16),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              InkWell(
-                onTap: () => _rename(context, app),
-                child: Text(app.name, style: S.big(t.p.ink)),
+              Semantics(
+                button: true,
+                label: 'Adını değiştir: ${app.name}',
+                child: InkWell(
+                  onTap: () => _rename(context, app),
+                  child: ExcludeSemantics(
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Flexible(child: Text(app.name, overflow: TextOverflow.ellipsis, style: S.big(t.p.ink))),
+                      const SizedBox(width: 6),
+                      Icon(Icons.edit_outlined, size: 18, color: t.p.muted),
+                    ]),
+                  ),
+                ),
               ),
               Text('N${app.level} · ${levels.firstWhere((l) => l.lv == app.level).name}', style: S.meta(t.p.muted)),
             ]),
@@ -170,6 +180,15 @@ class ProfileScreen extends StatelessWidget {
           activeTrackColor: t.p.ink,
           title: Text('Furigana', style: S.strong(t.p.ink)),
           subtitle: Text('ふりがな', style: S.jp(t.p.muted, size: 12)),
+        ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          value: app.autoSpeak,
+          onChanged: (v) => app.update((s) => s.autoSpeak = v),
+          activeThumbColor: t.p.onPrimary,
+          activeTrackColor: t.p.ink,
+          title: Text('Okunuşu otomatik seslendir', style: S.strong(t.p.ink)),
+          subtitle: Text('音読', style: S.jp(t.p.muted, size: 12)),
         ),
         const SectionHeader(title: 'Hakkında', jp: '出典'),
         const SizedBox(height: 10),

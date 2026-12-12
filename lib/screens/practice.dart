@@ -2,11 +2,15 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import '../data.dart';
+import '../fsrs.dart';
+import '../planner.dart';
+import '../speech.dart';
 import '../state.dart';
 import '../svg_path.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/kanji_strokes.dart';
+import '../widgets/readings.dart';
 
 enum WriteMode { watch, guided, free }
 
@@ -65,7 +69,10 @@ class WritingPadState extends State<WritingPad> {
         _miss = null;
       });
 
-  void showHint() => setState(() => _hint = true);
+  void showHint() => setState(() {
+        if (!_hint) _mistakes++; // ipucu bir hata sayılır
+        _hint = true;
+      });
 
   void _end() {
     final pts = _live;
@@ -244,6 +251,7 @@ class _PadPainter extends CustomPainter {
 }
 
 /// Yazılış sekmesi / tek kanji yazma sayfası.
+/// Sıra: bugün öğrenilenler → yazma tekrarı zamanı gelenler → henüz yazılmamışlar → sıradaki yeni kanjiler.
 class PracticeScreen extends StatefulWidget {
   const PracticeScreen({super.key, this.chars, this.standalone = false});
   final List<String>? chars;
@@ -258,7 +266,8 @@ class _PracticeScreenState extends State<PracticeScreen> {
   int _idx = 0;
   int _play = 0;
   bool _complete = false;
-  List<String> _queue = const [];
+  List<(String, WriteReason?)> _queue = const [];
+  final _done = <String>{};
   bool _ready = false;
 
   @override
@@ -267,33 +276,60 @@ class _PracticeScreenState extends State<PracticeScreen> {
     if (_ready) return;
     _ready = true;
     final app = AppScope.read(context);
-    final today = dayKey(DateTime.now());
-    final s = app.session;
-    _queue = widget.chars ??
-        ((s != null && s.date == today && s.kanji.isNotEmpty)
-            ? s.kanji
-            : Db.ofLevel(app.level).where((k) => app.status(k.c) != KanjiStatus.learned && Db.strokes(k.c) != null).take(6).map((k) => k.c).toList());
-    if (_queue.isEmpty) _queue = ['日'];
+    _queue = widget.chars != null ? [for (final c in widget.chars!) (c, null)] : app.writingQueue();
+    _mode = _defaultMode(app);
+  }
+
+  /// Hiç yazılmamış ya da henüz oturmamış kanji kılavuzla, oturmuş olan serbest yazılır.
+  WriteMode _defaultMode(AppState app) {
+    if (_queue.isEmpty) return WriteMode.guided;
+    final w = app.writing[_queue[_idx].$1];
+    return (w != null && w.state == CardState.review) ? WriteMode.free : WriteMode.guided;
+  }
+
+  void _goto(int i) {
+    final app = AppScope.read(context);
+    setState(() {
+      _idx = i;
+      _complete = false;
+      _mode = _defaultMode(app);
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
     final t = app.t;
-    final char = _queue[_idx.clamp(0, _queue.length - 1).toInt()];
+    final header = widget.standalone ? const SubHeader(title: 'Yazılış') : const AppHeader();
+
+    if (_queue.isEmpty) {
+      return KPage(header: header, children: [
+        const PageTitle(title: 'Yazılış', vertical: '書'),
+        const SizedBox(height: 16),
+        PaperCard(child: Text('Şu an yazılacak kanji yok. Bugünkü derste yeni kanji öğrenince burada görünür.', style: S.body(t.p.ink))),
+      ]);
+    }
+
+    final (char, reason) = _queue[_idx.clamp(0, _queue.length - 1).toInt()];
     final k = Db.get(char);
     final last = _idx >= _queue.length - 1;
+    final counts = <WriteReason, int>{};
+    for (final (_, r) in _queue) {
+      if (r != null) counts[r] = (counts[r] ?? 0) + 1;
+    }
+
     return KPage(
-      header: widget.standalone ? const SubHeader(title: 'Yazılış') : const AppHeader(),
+      header: header,
       children: [
         PageTitle(
-          over: _queue.length > 1 ? 'Bu set · ${_idx + 1} / ${_queue.length}' : null,
+          over: _queue.length > 1 ? '${_idx + 1} / ${_queue.length}${counts.isEmpty ? '' : ' · ${counts.entries.map((e) => '${e.value} ${e.key.label.toLowerCase()}').join(' · ')}'}' : null,
           title: 'Yazılış',
           right: Text.rich(TextSpan(children: [
             TextSpan(text: char, style: S.kanji(t.p.ink, 18)),
             if (k != null) TextSpan(text: ' · ${k.shortMeaning} · ${k.st} çizgi', style: S.mono(t.p.muted)),
           ])),
         ),
+        if (k != null) ...[const SizedBox(height: 12), Readings(kanji: k)],
         const SizedBox(height: 14),
         Segmented<WriteMode>(
           value: _mode,
@@ -317,9 +353,13 @@ class _PracticeScreenState extends State<PracticeScreen> {
             key: _pad,
             char: char,
             mode: _mode,
-            onComplete: (_) {
-              app.touchDay();
-              setState(() => _complete = true);
+            onComplete: (mistakes) {
+              app.recordWriting(char, mistakes: mistakes, guided: _mode == WriteMode.guided);
+              if (app.autoSpeak && k != null) Speech.say(Speech.primaryReading(k), context: context);
+              setState(() {
+                _complete = true;
+                _done.add(char);
+              });
             },
           ),
         const SizedBox(height: 14),
@@ -341,16 +381,18 @@ class _PracticeScreenState extends State<PracticeScreen> {
                 onTap: _complete
                     ? () {
                         if (last) {
-                          if (widget.standalone) Navigator.of(context).maybePop();
-                          setState(() {
-                            _idx = 0;
-                            _complete = false;
-                          });
+                          if (widget.standalone) {
+                            Navigator.of(context).maybePop();
+                          } else {
+                            // Sekmede: sırayı yeniden hesapla.
+                            setState(() {
+                              _queue = app.writingQueue();
+                              _done.clear();
+                            });
+                            _goto(0);
+                          }
                         } else {
-                          setState(() {
-                            _idx++;
-                            _complete = false;
-                          });
+                          _goto(_idx + 1);
                         }
                       }
                     : () => _pad.currentState?.showHint(),
@@ -362,24 +404,30 @@ class _PracticeScreenState extends State<PracticeScreen> {
             margin: const EdgeInsets.only(top: 18),
             padding: const EdgeInsets.only(top: 12),
             decoration: BoxDecoration(border: Border(top: BorderSide(color: t.p.line))),
-            child: Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
-              Text('Set', style: S.label(t.p.muted)),
+            child: Wrap(spacing: 8, runSpacing: 8, children: [
               for (var i = 0; i < _queue.length; i++)
-                InkWell(
-                  onTap: () => setState(() {
-                    _idx = i;
-                    _complete = false;
-                  }),
-                  child: Container(
-                    width: 44,
-                    height: 44,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: t.p.paper,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: i == _idx ? t.p.ink : t.p.line, width: i == _idx ? 1.5 : 1),
+                Semantics(
+                  button: true,
+                  selected: i == _idx,
+                  label: '${_queue[i].$1}${_queue[i].$2 == null ? '' : ', ${_queue[i].$2!.label}'}',
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(8),
+                    onTap: () => _goto(i),
+                    child: ExcludeSemantics(
+                      child: Container(
+                        width: 50,
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        decoration: BoxDecoration(
+                          color: _done.contains(_queue[i].$1) ? t.p.okSoft : t.p.paper,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: i == _idx ? t.p.ink : t.p.line, width: i == _idx ? 1.5 : 1),
+                        ),
+                        child: Column(mainAxisSize: MainAxisSize.min, children: [
+                          Text(_queue[i].$1, style: S.kanji(t.p.ink, 22).copyWith(height: 1.2)),
+                          if (_queue[i].$2 != null) Text(_queue[i].$2!.label, maxLines: 1, overflow: TextOverflow.clip, style: S.nav(t.p.muted, false).copyWith(fontSize: 9.5)),
+                        ]),
+                      ),
                     ),
-                    child: Text(_queue[i], style: S.kanji(t.p.ink, 22).copyWith(height: 1.2)),
                   ),
                 ),
             ]),

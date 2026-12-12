@@ -1,21 +1,55 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_tts/flutter_tts.dart';
+
+import 'data.dart';
 
 /// Cihazın Japonca metin okuma sesi.
 class Speech {
   static final FlutterTts _tts = FlutterTts();
-  static bool _ready = false;
+  static bool? _available;
+  static bool _warned = false;
 
-  static Future<void> say(String text, {double rate = 0.45}) async {
+  static Future<bool> _init() async {
+    if (_available != null) return _available!;
     try {
-      if (!_ready) {
-        await _tts.setLanguage('ja-JP');
-        _ready = true;
+      final ok = await _tts.isLanguageAvailable('ja-JP');
+      _available = ok == true || ok == 1;
+      if (_available!) await _tts.setLanguage('ja-JP');
+    } catch (_) {
+      _available = false;
+    }
+    return _available!;
+  }
+
+  /// [context] verilirse ve cihazda Japonca ses yoksa nasıl kurulacağını bir kez söyler.
+  static Future<void> say(String text, {BuildContext? context, double rate = 0.42}) async {
+    final ok = await _init();
+    if (!ok) {
+      if (context != null && context.mounted && !_warned) {
+        _warned = true;
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(const SnackBar(
+          duration: Duration(seconds: 6),
+          content: Text('Telefonda Japonca ses yok. Ayarlar › Metin okuma çıktısı › Google ses motoru › Ses verilerini yükle › Japonca.'),
+        ));
       }
+      return;
+    }
+    try {
       await _tts.setSpeechRate(rate);
       await _tts.stop();
       await _tts.speak(text);
-    } catch (_) {
-      // Cihazda Japonca ses yoksa sessizce geç.
-    }
+    } catch (_) {}
   }
+
+  /// Kanjinin en temel okunuşu (hiragana): tek başına kelimesi, yoksa kun, yoksa on.
+  static String primaryReading(Kanji k) {
+    final solo = Db.words.where((w) => w.w == k.c).firstOrNull;
+    if (solo != null) return solo.r;
+    final kun = k.kun.where((r) => !r.startsWith('-') && !r.endsWith('-')).firstOrNull;
+    if (kun != null) return clean(kun);
+    if (k.on.isNotEmpty) return toHiragana(k.on.first);
+    return k.c;
+  }
+
+  static String clean(String r) => r.replaceAll('-', '').replaceAll('.', '');
 }

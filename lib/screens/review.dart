@@ -6,6 +6,7 @@ import '../speech.dart';
 import '../state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/readings.dart';
 import '../widgets/ruby.dart';
 
 /// Tekrar sekmesi: zamanı gelen kartlar.
@@ -118,15 +119,12 @@ class _ReviewDeckState extends State<ReviewDeck> {
             Container(height: 1, color: t.p.line, margin: const EdgeInsets.symmetric(vertical: 12)),
             Text(k.meaning, textAlign: TextAlign.center, style: S.big(t.p.ink).copyWith(fontSize: 24)),
             const SizedBox(height: 6),
-            Text(
-              [if (k.on.isNotEmpty) '音 ${k.on.take(3).join('・')}', if (k.kun.isNotEmpty) '訓 ${k.kun.take(3).join('・')}'].join('   '),
-              textAlign: TextAlign.center,
-              style: S.jp(t.p.muted, size: 14),
-            ),
+            const SizedBox(height: 4),
+            Readings(kanji: k),
             if (word != null) ...[
               const SizedBox(height: 12),
               InkWell(
-                onTap: () => Speech.say(word.r),
+                onTap: () => Speech.say(word.r, context: context),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 4),
                   child: Text.rich(
@@ -150,7 +148,10 @@ class _ReviewDeckState extends State<ReviewDeck> {
       ),
       const SizedBox(height: 14),
       if (!_revealed)
-        Btn('Göster', big: true, expand: true, onTap: () => setState(() => _revealed = true))
+        Btn('Göster', big: true, expand: true, onTap: () {
+          setState(() => _revealed = true);
+          if (app.autoSpeak && k != null) Speech.say(Speech.primaryReading(k), context: context);
+        })
       else
         Row(children: [
           for (final (m, label, color) in [

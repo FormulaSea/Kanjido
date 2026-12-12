@@ -6,6 +6,7 @@ import '../state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/kanji_strokes.dart';
+import '../widgets/readings.dart';
 import 'practice.dart';
 import 'sentences.dart';
 
@@ -28,7 +29,7 @@ class KanjiDetailScreen extends StatelessWidget {
           IconButton(
             tooltip: 'Okunuşu dinle',
             icon: Icon(Icons.volume_up_outlined, color: t.p.ink, size: 21),
-            onPressed: () => Speech.say(k.kun.isNotEmpty ? k.kun.first.replaceAll('-', '') : (k.on.isNotEmpty ? k.on.first : k.c)),
+            onPressed: () => Speech.say(Speech.primaryReading(k), context: context),
           ),
         ]),
       ),
@@ -57,7 +58,9 @@ class _KanjiLessonState extends State<KanjiLesson> {
   }
 
   void _replay() => WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) setState(() => _play++);
+        if (!mounted) return;
+        setState(() => _play++);
+        if (AppScope.read(context).autoSpeak) Speech.say(Speech.primaryReading(widget.kanji));
       });
 
   @override
@@ -74,14 +77,6 @@ class _KanjiLessonState extends State<KanjiLesson> {
     final words = Db.wordsFor(k.c).take(widget.compact ? 3 : 6).toList();
     final sentenceCount = Db.sentencesFor(k.c).length;
 
-    Widget readingRow(String label, List<String> values) => Padding(
-          padding: const EdgeInsets.only(bottom: 2),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            SizedBox(width: 30, child: Text(label, style: S.mono(t.p.muted, size: 11))),
-            Expanded(child: Text(values.isEmpty ? '—' : values.join('・'), style: S.jp(t.p.ink))),
-          ]),
-        );
-
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
         Container(
@@ -96,12 +91,11 @@ class _KanjiLessonState extends State<KanjiLesson> {
             Text('N${k.lv} · ${k.st} ÇİZGİ', style: S.kicker(t.accent)),
             const SizedBox(height: 8),
             Semantics(header: true, child: Text(k.meaning, style: S.big(t.p.ink))),
-            const SizedBox(height: 8),
-            readingRow('On', k.on),
-            readingRow('Kun', k.kun.take(4).toList()),
           ]),
         ),
       ]),
+      const SizedBox(height: 14),
+      Readings(kanji: k, big: true),
       if (strokes != null) ...[
         const SizedBox(height: 18),
         Semantics(
@@ -130,7 +124,7 @@ class _KanjiLessonState extends State<KanjiLesson> {
         const SizedBox(height: 4),
         for (var i = 0; i < words.length; i++)
           InkWell(
-            onTap: () => Speech.say(words[i].r),
+            onTap: () => Speech.say(words[i].r, context: context),
             child: Container(
               padding: const EdgeInsets.symmetric(vertical: 8),
               decoration: BoxDecoration(border: Border(top: i == 0 ? BorderSide.none : BorderSide(color: t.p.line))),

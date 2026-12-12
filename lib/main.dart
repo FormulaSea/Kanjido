@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import 'data.dart';
 import 'screens/shell.dart';
+import 'screens/welcome.dart';
 import 'state.dart';
 import 'theme.dart';
 
@@ -18,7 +19,8 @@ class KanjidoApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = AppScope.of(context).t;
+    final app = AppScope.of(context);
+    final t = app.t;
     final scheme = ColorScheme.fromSeed(
       seedColor: t.accent,
       brightness: t.p.dark ? Brightness.dark : Brightness.light,
@@ -38,7 +40,7 @@ class KanjidoApp extends StatelessWidget {
           splashFactory: InkRipple.splashFactory,
           textSelectionTheme: TextSelectionThemeData(cursorColor: t.accent),
         ),
-        home: const Shell(),
+        home: app.onboarded ? const Shell() : const WelcomeScreen(),
       ),
     );
   }

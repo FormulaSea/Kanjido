@@ -27,11 +27,21 @@ class Ruby extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = AppScope.of(context).t;
+    final app = AppScope.of(context);
+    final t = app.t;
     final rt = (size * 0.52).roundToDouble();
     final base = S.kanji(t.p.ink, size).copyWith(height: 1.35);
     final rtStyle = S.jp(t.p.muted, size: rt).copyWith(height: 1.3);
-    final showRt = furigana || blank != null;
+    // Furigana kapalıyken bile henüz öğrenilmemiş kanjilerin okunuşu gösterilir.
+    bool needs(int i) {
+      final seg = segments[i];
+      if (seg.r == null || i == underline) return false;
+      if (furigana || i == blank) return true;
+      return seg.t.split('').any((ch) => isKanjiChar(ch) && !app.cards.containsKey(ch));
+    }
+
+    final rtOn = [for (var i = 0; i < segments.length; i++) needs(i)];
+    final showRt = rtOn.contains(true) || blank != null;
     final children = <Widget>[];
     for (var i = 0; i < segments.length; i++) {
       final seg = segments[i];
@@ -47,7 +57,7 @@ class Ruby extends StatelessWidget {
       final isBlank = blank == i;
       final under = underline == i || isBlank;
       children.add(Column(mainAxisSize: MainAxisSize.min, children: [
-        if (showRt) Text(furigana || isBlank ? seg.r! : ' ', style: isBlank ? rtStyle.copyWith(color: t.accent) : rtStyle),
+        if (showRt) Text(rtOn[i] ? seg.r! : ' ', style: isBlank ? rtStyle.copyWith(color: t.accent) : rtStyle),
         Container(
           constraints: BoxConstraints(minWidth: isBlank ? size * 1.2 : 0),
           decoration: under ? BoxDecoration(border: Border(bottom: BorderSide(color: t.accent, width: 2))) : null,

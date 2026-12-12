@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanjido/data.dart';
 import 'package:kanjido/fsrs.dart';
+import 'package:kanjido/planner.dart';
 import 'package:kanjido/svg_path.dart';
 
 void main() {
@@ -50,22 +51,74 @@ void main() {
     expect(judgeStroke(pts, p), isNot(StrokeIssue.none));
   });
 
-  test('test soruları geçerli', () {
+  void checkQuestion(Question q) {
+    expect(q.options.toSet().length, q.options.length, reason: 'tekrarlı şık');
+    expect(q.options.where((o) => o == q.answer).length, 1, reason: 'doğru cevap tek olmalı');
+    expect(q.options.length, 4);
+    final s = q.sentence;
+    if (q.type == QType.meaning) {
+      expect(s, isNull);
+      expect(q.answer, Db.get(q.kanji)!.shortMeaning);
+    } else {
+      final seg = s!.s[q.target];
+      expect(q.answer, q.type == QType.reading ? seg.r : seg.t);
+    }
+  }
+
+  test('test soruları geçerli (tüm seviye)', () {
     var n = 0;
-    for (var seed = 0; seed < 60; seed++) {
-      for (final q in QuizBuilder(seed).build(5, count: 10, focus: seed.isEven ? ['日', '本'] : const [])) {
+    for (var seed = 0; seed < 40; seed++) {
+      for (final q in QuizBuilder(seed).build(5, count: 10)) {
         n++;
-        expect(q.options.toSet().length, q.options.length, reason: 'tekrarlı şık');
-        expect(q.options.where((o) => o == q.answer).length, 1, reason: 'doğru cevap tek olmalı');
-        expect(q.options.length, 4);
-        final seg = q.sentence.s[q.target];
-        if (q.type == QType.reading) {
-          expect(q.answer, seg.r);
-        } else {
-          expect(q.answer, seg.t);
-        }
+        checkQuestion(q);
       }
     }
     expect(n, greaterThan(300));
+  });
+
+  test('başlangıç testi: yalnızca bilinen kanjiler sorulur', () {
+    final first = Planner.nextNew({}, 5, 5);
+    var n = 0;
+    for (var seed = 0; seed < 40; seed++) {
+      final qs = QuizBuilder(seed).build(5, count: 9, focus: first, known: first.toSet());
+      expect(qs.length, greaterThanOrEqualTo(5));
+      expect(qs.first.type, QType.meaning);
+      for (final q in qs) {
+        n++;
+        checkQuestion(q);
+        for (final ch in q.kanji.split('')) {
+          expect(first, contains(ch), reason: 'bilinmeyen kanji soruldu: ${q.kanji}');
+        }
+        if (q.type == QType.kanji) {
+          // Çeldiriciler öncelikle bilinen kanjilerden.
+          expect(q.options.where(first.contains).length, greaterThanOrEqualTo(3));
+        }
+      }
+    }
+    expect(n, greaterThan(150));
+  });
+
+  test('öğretim sırası: parçalar önce, sıklık öncelikli', () {
+    final order = Planner.nextNew({}, 5, 79);
+    expect(order.toSet().length, 79);
+    expect(order.every((c) => Db.get(c)!.lv == 5), isTrue);
+    for (final c in order) {
+      for (final part in Db.elements(c)) {
+        final p = Db.get(part);
+        if (p == null || p.lv != 5 || part == c) continue;
+        expect(order.indexOf(part), lessThan(order.indexOf(c)), reason: '$part, $c kanjisinden önce gelmeli');
+      }
+    }
+    // Seviye bitince bir sonrakine geçer.
+    final next = Planner.nextNew(order.toSet(), 5, 3);
+    expect(next.every((c) => Db.get(c)!.lv == 4), isTrue);
+  });
+
+  test('günlük yeni kanji birikmiş tekrara göre azalır', () {
+    expect(Planner.newCountToday(dailyNew: 5, due: 3, recent: const []).$1, 5);
+    expect(Planner.newCountToday(dailyNew: 5, due: 25, recent: const []).$1, 3);
+    expect(Planner.newCountToday(dailyNew: 5, due: 45, recent: const []).$1, 0);
+    final bad = List.filled(20, Mark.again.index);
+    expect(Planner.newCountToday(dailyNew: 6, due: 0, recent: bad).$1, 3);
   });
 }

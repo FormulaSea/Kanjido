@@ -62,7 +62,7 @@ class SentencesScreen extends StatelessWidget {
                   Text(s.k.join(' · '), style: S.jp(t.p.muted, size: 12)),
                 ]),
               ),
-              IconButton(tooltip: 'Cümleyi dinle', icon: Icon(Icons.volume_up_outlined, color: t.p.sl, size: 20), onPressed: () => Speech.say(s.plain)),
+              IconButton(tooltip: 'Cümleyi dinle', icon: Icon(Icons.volume_up_outlined, color: t.p.sl, size: 20), onPressed: () => Speech.say(s.plain, context: context)),
             ]),
           ),
       ],

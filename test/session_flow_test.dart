@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanjido/data.dart';
 import 'package:kanjido/main.dart';
+import 'package:kanjido/planner.dart';
 import 'package:kanjido/state.dart';
 import 'package:kanjido/widgets/avatar.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -30,6 +31,16 @@ void main() {
     await tester.pumpWidget(AppScope(state: state, child: const KanjidoApp()));
     await tester.pumpAndSettle();
 
+    // İlk açılış: ad sorulur
+    expect(find.text('Kanji yoluna hoş geldin'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'Deniz');
+    await tester.pump();
+    await tap(tester, find.text('Başla'));
+    expect(state.name, 'Deniz');
+    expect(find.text('Hoş geldin, Deniz'), findsOneWidget);
+    state.update((s) => s.autoSpeak = false);
+    await tester.pumpAndSettle();
+
     await tap(tester, find.text('Bugünkü çalışmaya başla'));
     expect(find.text('Bugünkü ders'), findsOneWidget);
     final kanji = state.session!.kanji;
@@ -47,6 +58,7 @@ void main() {
     for (var i = 0; i < kanji.length; i++) {
       await tap(tester, find.text('Geç'));
     }
+    expect(state.writingQueue().first.$2, WriteReason.today); // yazılmayanlar Yazılış sekmesinde
     expect(state.session!.step, SessionStep.review);
 
     // Yarıda bırak ve geri dön: aynı adımdan devam etmeli
@@ -92,6 +104,10 @@ void main() {
     addTearDown(tester.view.reset);
     SharedPreferences.setMockInitialValues({});
     final state = await AppState.load();
+    state.update((s) {
+      s.name = 'Deniz';
+      s.autoSpeak = false;
+    });
     await tester.pumpWidget(AppScope(state: state, child: const KanjidoApp()));
     await tester.pumpAndSettle();
 
@@ -102,6 +118,10 @@ void main() {
     await tester.tap(find.byType(AvatarView).first);
     await tester.pumpAndSettle();
     expect(find.text('Tema'), findsOneWidget);
+    await tap(tester, find.byIcon(Icons.edit_outlined));
+    await tester.enterText(find.byType(TextField), 'Kerem');
+    await tap(tester, find.text('Kaydet'));
+    expect(state.name, 'Kerem');
     await tap(tester, find.text('Sakura'));
     expect(state.themeId, 'sakura');
   });

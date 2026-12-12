@@ -143,19 +143,22 @@ class Db {
 }
 
 // ---------------- Test soruları ----------------
-enum QType { reading, kanji }
+enum QType { meaning, reading, kanji }
 
 class Question {
-  Question({required this.type, required this.sentence, required this.target, required this.options, required this.answer, this.reading = '', this.notes = const []});
+  Question({required this.type, this.sentence, this.target = 0, required this.kanji, required this.options, required this.answer, this.reading = '', this.notes = const []});
   final QType type;
-  final Sentence sentence;
+  final Sentence? sentence; // anlam sorusunda yok
   final int target;
+  final String kanji; // sorulan kanji(ler) — yanlışta tekrara döner
   final List<String> options;
   final String answer;
   final String reading;
   final List<(String, String, String)> notes; // kanji, okunuş, anlam
 }
 
+/// Soru üretici. Başlangıç dostu: sorular yalnızca bilinen kanjilerden,
+/// cümleler en az bilinmeyen kanji içerenlerden seçilir (bilinmeyenlerin okunuşu gösterilir).
 class QuizBuilder {
   QuizBuilder([int? seed]) : _rnd = Random(seed);
   final Random _rnd;
@@ -163,104 +166,171 @@ class QuizBuilder {
 
   List<T> _shuffle<T>(Iterable<T> it) => it.toList()..shuffle(_rnd);
 
-  List<Question> build(int level, {int count = 10, List<String> focus = const []}) {
+  /// [focus]: önce bunlar sorulur (bugünün kanjileri). [known]: öğrenilmiş kanjiler.
+  /// [known] boşsa seviyenin tüm kanjileri hedef olabilir.
+  List<Question> build(int level, {int count = 10, List<String> focus = const [], Set<String> known = const {}}) {
+    final levelSet = Db.ofLevel(level).map((k) => k.c).toSet();
+    final known0 = {...known, ...focus};
+    final targets = known0.length >= 4 ? known0 : {...known0, ...levelSet};
     final out = <Question>[];
+    // 1) Bugünün kanjileri için anlam soruları (en kolay).
+    for (final c in focus) {
+      if (out.length >= (count / 2).ceil()) break;
+      final q = _meaning(c, targets, levelSet);
+      if (q != null) out.add(q);
+    }
+    // 2) Cümle içinde okunuş ve kanji seçme.
     for (var n = 0; n < count * 4 && out.length < count; n++) {
-      final q = out.length.isEven ? _reading(level, focus) : _kanjiChoice(level, focus);
+      final q = n.isEven ? _reading(level, focus, known0, targets) : _kanjiChoice(level, focus, known0, targets);
+      if (q != null) out.add(q);
+    }
+    // 3) Cümle bulunamadıysa diğer bilinen kanjilerden anlam sorusu.
+    for (final c in _shuffle(targets)) {
+      if (out.length >= count) break;
+      final q = _meaning(c, targets, levelSet);
       if (q != null) out.add(q);
     }
     return out;
   }
 
-  Iterable<Sentence> _pool(int level, List<String> focus) {
-    final all = Db.sentences.where((s) => s.lv >= level);
-    if (focus.isEmpty) return _shuffle(all);
-    final f = all.where((s) => s.k.any(focus.contains));
-    return [..._shuffle(f), ..._shuffle(all)];
+  Question? _meaning(String c, Set<String> targets, Set<String> levelSet) {
+    final k = Db.get(c);
+    if (k == null || _used.contains('m:$c')) return null;
+    final pool = targets.length >= 4 ? targets : {...targets, ...levelSet};
+    final picks = <Kanji>[];
+    for (final x in _shuffle(pool)) {
+      final o = Db.get(x);
+      if (o == null || o.c == c || o.shortMeaning == k.shortMeaning || picks.any((p) => p.shortMeaning == o.shortMeaning)) continue;
+      picks.add(o);
+      if (picks.length == 3) break;
+    }
+    if (picks.length < 3) return null;
+    _used.add('m:$c');
+    return Question(
+      type: QType.meaning,
+      kanji: c,
+      options: _shuffle([k.shortMeaning, ...picks.map((p) => p.shortMeaning)]),
+      answer: k.shortMeaning,
+      notes: [k, ...picks].map((x) => (x.c, Db.readingKeys(x).take(2).join('・'), x.meaning)).toList(),
+    );
   }
 
-  Question? _reading(int level, List<String> focus) {
-    for (final s in _pool(level, focus)) {
-      final idxs = _shuffle(List.generate(s.s.length, (i) => i).where((i) {
+  /// Hedef segment dışındaki bilinmeyen kanji sayısı.
+  int _unknown(Sentence s, int target, Set<String> known) =>
+      s.s.asMap().entries.where((e) => e.key != target).expand((e) => e.value.t.split('')).where((ch) => isKanjiChar(ch) && !known.contains(ch)).length;
+
+  /// Uygun (cümle, segment) adayları; en kolay olanlar önce.
+  List<(Sentence, int)> _candidates(int level, List<String> focus, Set<String> known, Set<String> targets, bool Function(Segment) shape) {
+    final list = <(Sentence, int, double)>[];
+    for (final s in Db.sentences.where((s) => s.lv >= level)) {
+      for (var i = 0; i < s.s.length; i++) {
         final seg = s.s[i];
-        return seg.r != null && seg.t.split('').where(isKanjiChar).length >= 2;
-      }));
-      for (final i in idxs) {
-        final seg = s.s[i];
-        if (_used.contains('r:${seg.t}')) continue;
-        final answer = seg.r!;
-        final chars = seg.t.split('');
-        final combos = <String>[];
-        if (chars.every(isKanjiChar)) {
-          var acc = [''];
-          for (final ch in chars) {
-            final k = Db.get(ch);
-            if (k == null) {
-              acc = [];
-              break;
-            }
-            final rs = Db.readingKeys(k).where((r) => r.length <= 3).toSet().take(4);
-            acc = [for (final a in acc) for (final r in rs) a + r].take(40).toList();
-          }
-          combos.addAll(acc);
-        }
-        final fromCombos = _shuffle(combos.where((c) => c != answer && (c.length - answer.length).abs() <= 2));
-        final fromWords = _shuffle(Db.words.where((w) => w.r != answer && (w.r.length - answer.length).abs() <= 1 && w.w.split('').any(isKanjiChar)).map((w) => w.r));
-        final distractors = <String>{...fromCombos.take(3), ...fromWords}..remove(answer);
-        if (distractors.length < 3) continue;
-        _used.add('r:${seg.t}');
-        return Question(type: QType.reading, sentence: s, target: i, options: _shuffle([answer, ...distractors.take(3)]), answer: answer);
+        if (seg.r == null || !shape(seg)) continue;
+        final ks = seg.t.split('').where(isKanjiChar).toList();
+        if (ks.isEmpty || !ks.every(targets.contains)) continue;
+        final unknown = _unknown(s, i, known);
+        if (unknown > 3) continue;
+        final hitsFocus = ks.any(focus.contains);
+        final score = unknown * 10 + s.plain.length / 4 - (hitsFocus ? 40 : 0) + _rnd.nextDouble() * 6;
+        list.add((s, i, score));
       }
+    }
+    list.sort((a, b) => a.$3.compareTo(b.$3));
+    return [for (final e in list) (e.$1, e.$2)];
+  }
+
+  Question? _reading(int level, List<String> focus, Set<String> known, Set<String> targets) {
+    final cands = _candidates(level, focus, known, targets, (seg) => seg.t.split('').any(isKanjiChar));
+    for (final (s, i) in cands) {
+      final seg = s.s[i];
+      if (_used.contains('r:${seg.t}') || _used.contains('s:${s.id}')) continue;
+      final answer = seg.r!;
+      final chars = seg.t.split('');
+      final combos = <String>[];
+      final kanjiChars = chars.where(isKanjiChar).toList();
+      // Kanjinin kendi okunuşlarının birleşimleri (ör. 日本 → にちほん, ひもと…) en güçlü çeldiriciler.
+      var acc = [''];
+      for (final ch in chars) {
+        if (!isKanjiChar(ch)) {
+          acc = [for (final a in acc) a + ch];
+          continue;
+        }
+        final k = Db.get(ch);
+        if (k == null) {
+          acc = [];
+          break;
+        }
+        final rs = Db.readingKeys(k).where((r) => r.isNotEmpty && r.length <= 4).toSet().take(4);
+        acc = [for (final a in acc) for (final r in rs) a + r].take(40).toList();
+      }
+      combos.addAll(acc);
+      final fromCombos = _shuffle(combos.where((c) => c != answer && (c.length - answer.length).abs() <= 2));
+      final fromWords = _shuffle(Db.words.where((w) => w.r != answer && (w.r.length - answer.length).abs() <= 1 && w.w.split('').any(isKanjiChar)).map((w) => w.r));
+      final distractors = <String>{...fromCombos.take(3), ...fromWords}..remove(answer);
+      if (distractors.length < 3) continue;
+      _used.add('r:${seg.t}');
+      _used.add('s:${s.id}');
+      return Question(
+        type: QType.reading,
+        sentence: s,
+        target: i,
+        kanji: kanjiChars.join(),
+        options: _shuffle([answer, ...distractors.take(3)]),
+        answer: answer,
+      );
     }
     return null;
   }
 
-  Question? _kanjiChoice(int level, List<String> focus) {
-    final levelKanji = Db.kanji.where((k) => k.lv >= level && Db.strokes(k.c) != null).toList();
-    for (final s in _pool(level, focus)) {
-      final idxs = _shuffle(List.generate(s.s.length, (i) => i).where((i) {
-        final seg = s.s[i];
-        return seg.r != null && seg.t.length == 1 && isKanjiChar(seg.t);
-      }));
-      for (final i in idxs) {
-        final seg = s.s[i];
-        final target = Db.get(seg.t);
-        if (target == null || _used.contains('k:${seg.t}')) continue;
-        final reading = seg.r!;
-        final els = Db.elements(target.c);
-        final homophones = levelKanji.where((k) => k.c != target.c && Db.readingKeys(k).any((r) => r == reading || r.startsWith(reading)));
-        final lookalikes = levelKanji.where((k) {
-          if (k.c == target.c) return false;
-          final e2 = Db.elements(k.c);
-          return e2.any(els.contains) || e2.contains(target.c) || els.contains(k.c);
-        });
-        final picks = <Kanji>[];
-        void add(Iterable<Kanji> list, int n) {
-          for (final k in _shuffle(list)) {
-            if (picks.length >= 3 || n <= 0) break;
-            if (!picks.contains(k) && k.c != target.c) {
-              picks.add(k);
-              n--;
-            }
+  Question? _kanjiChoice(int level, List<String> focus, Set<String> known, Set<String> targets) {
+    final levelKanji = Db.kanji.where((k) => k.lv >= level).toList();
+    final knownKanji = levelKanji.where((k) => known.contains(k.c)).toList();
+    final cands = _candidates(level, focus, known, targets, (seg) => seg.t.length == 1 && isKanjiChar(seg.t));
+    for (final (s, i) in cands) {
+      final seg = s.s[i];
+      final target = Db.get(seg.t);
+      if (target == null || _used.contains('k:${seg.t}') || _used.contains('s:${s.id}')) continue;
+      final reading = seg.r!;
+      final els = Db.elements(target.c);
+      bool homophone(Kanji k) => k.c != target.c && Db.readingKeys(k).any((r) => r == reading || r.startsWith(reading));
+      bool lookalike(Kanji k) {
+        if (k.c == target.c) return false;
+        final e2 = Db.elements(k.c);
+        return e2.any(els.contains) || e2.contains(target.c) || els.contains(k.c);
+      }
+
+      final picks = <Kanji>[];
+      void add(Iterable<Kanji> list, int n) {
+        for (final k in _shuffle(list)) {
+          if (picks.length >= 3 || n <= 0) break;
+          if (!picks.contains(k) && k.c != target.c) {
+            picks.add(k);
+            n--;
           }
         }
-
-        add(homophones, 2);
-        add(lookalikes, 2);
-        add(levelKanji, 3);
-        if (picks.length < 3) continue;
-        _used.add('k:${seg.t}');
-        final options = _shuffle([target, ...picks]);
-        return Question(
-          type: QType.kanji,
-          sentence: s,
-          target: i,
-          reading: reading,
-          options: options.map((k) => k.c).toList(),
-          answer: target.c,
-          notes: options.map((k) => (k.c, Db.readingKeys(k).take(2).join('・'), k.meaning)).toList(),
-        );
       }
+
+      // Önce bilinen kanjilerden çeldirici: başlangıçta tanımadığın şıklar kafa karıştırmasın.
+      add(knownKanji.where(homophone), 1);
+      add(knownKanji.where(lookalike), 1);
+      add(knownKanji, 3);
+      add(levelKanji.where(homophone), 2);
+      add(levelKanji.where(lookalike), 2);
+      add(levelKanji, 3);
+      if (picks.length < 3) continue;
+      _used.add('k:${seg.t}');
+      _used.add('s:${s.id}');
+      final options = _shuffle([target, ...picks]);
+      return Question(
+        type: QType.kanji,
+        sentence: s,
+        target: i,
+        kanji: target.c,
+        reading: reading,
+        options: options.map((k) => k.c).toList(),
+        answer: target.c,
+        notes: options.map((k) => (k.c, Db.readingKeys(k).take(2).join('・'), k.meaning)).toList(),
+      );
     }
     return null;
   }

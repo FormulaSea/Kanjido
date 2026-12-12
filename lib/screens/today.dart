@@ -6,7 +6,9 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/kanji_strokes.dart';
 import '../widgets/mountain_map.dart';
+import '../widgets/readings.dart';
 import '../widgets/ruby.dart';
+import '../planner.dart';
 import 'kanji_detail.dart';
 import 'practice.dart';
 import 'sentences.dart';
@@ -29,21 +31,20 @@ class TodayScreen extends StatelessWidget {
     final pct = levelKanji.isEmpty ? 0.0 : learned / levelKanji.length;
     final next = levels.where((l) => l.lv == app.level - 1).firstOrNull;
 
-    // Günün kanjisi: seviyede henüz öğrenilmemişlerden, tarihe göre sabit.
-    final pool = levelKanji.where((k) => app.status(k.c) != KanjiStatus.learned).toList();
-    final list = pool.isEmpty ? levelKanji : pool;
-    final seed = dayKey(now).codeUnits.fold<int>(0, (a, c) => a + c);
-    final k = list[seed % list.length];
+    // Günün kanjisi: bugünkü dersin ilki, ders yoksa öğretim sırasındaki bir sonraki kanji.
+    final ses = app.session?.date == dayKey(now) ? app.session : null;
+    final pick = (ses != null && ses.kanji.isNotEmpty) ? ses.kanji.first : Planner.nextNew(app.known, app.level, 1).firstOrNull;
+    final k = Db.get(pick ?? '') ?? levelKanji.first;
     final sentence = Db.sentencesFor(k.c).firstOrNull;
 
-    final session = app.session?.date == dayKey(now) ? app.session : null;
-    final step = session?.step;
+    final step = ses?.step;
     final ctaTitle = step == SessionStep.done
         ? 'Bugünlük tamam'
         : step == null
             ? 'Bugünkü çalışmaya başla'
             : 'Bugünkü çalışmaya devam et';
     final due = app.dueChars().length;
+    final (newToday, _) = Planner.newCountToday(dailyNew: app.dailyNew, due: due, recent: app.recent);
 
     return KPage(
       header: const AppHeader(),
@@ -53,7 +54,7 @@ class TodayScreen extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('${_days[now.weekday - 1]}, ${now.day} ${_months[now.month - 1]}', style: S.label(t.p.muted)),
               const SizedBox(height: 6),
-              Semantics(header: true, child: Text('Tekrar hoş geldin, ${app.name}', style: S.page(t.p.ink).copyWith(fontSize: 24))),
+              Semantics(header: true, child: Text(app.days.isEmpty ? 'Hoş geldin, ${app.name}' : 'Tekrar hoş geldin, ${app.name}', style: S.page(t.p.ink).copyWith(fontSize: 24))),
             ]),
           ),
           const SizedBox(width: 12),
@@ -80,7 +81,7 @@ class TodayScreen extends StatelessWidget {
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(ctaTitle, style: TextStyle(fontFamily: F.sans, fontWeight: FontWeight.w600, fontSize: 15, color: t.p.onPrimary)),
                     Text(
-                      step == null ? '${app.dailyNew} yeni · $due tekrar · ~15 dk' : 'Adım ${(step.index + 1).clamp(1, 4)} / 4',
+                      step == null ? '$newToday yeni · $due tekrar' : 'Adım ${(step.index + 1).clamp(1, 4)} / 4',
                       style: S.label(t.p.line2),
                     ),
                   ]),
@@ -140,16 +141,8 @@ class TodayScreen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 4),
-                  Text.rich(
-                    TextSpan(children: [
-                      TextSpan(text: '音 ', style: S.jp(t.accent, size: 13.5, bold: true)),
-                      TextSpan(text: k.on.isEmpty ? '—' : k.on.join('・')),
-                      const TextSpan(text: '\n'),
-                      TextSpan(text: '訓 ', style: S.jp(t.accent, size: 13.5, bold: true)),
-                      TextSpan(text: k.kun.isEmpty ? '—' : k.kun.take(3).join('・')),
-                    ]),
-                    style: S.jp(t.p.ink, size: 13.5),
-                  ),
+                  const SizedBox(height: 4),
+                  Readings(kanji: k, maxKun: 2, maxOn: 1),
                   const SizedBox(height: 2),
                   Text('${k.st} çizgi', style: S.meta(t.p.muted)),
                 ]),

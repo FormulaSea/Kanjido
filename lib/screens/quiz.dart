@@ -5,6 +5,7 @@ import '../speech.dart';
 import '../state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/readings.dart';
 import '../widgets/ruby.dart';
 
 class QuizScreen extends StatelessWidget {
@@ -34,7 +35,9 @@ class QuizRunner extends StatefulWidget {
 }
 
 class _QuizRunnerState extends State<QuizRunner> {
-  late List<Question> _qs = QuizBuilder().build(widget.level, count: widget.count, focus: widget.focus);
+  late List<Question> _qs = _build();
+
+  List<Question> _build() => QuizBuilder().build(widget.level, count: widget.count, focus: widget.focus, known: AppScope.read(context).known);
   int _idx = 0;
   int _score = 0;
   String? _picked;
@@ -46,7 +49,12 @@ class _QuizRunnerState extends State<QuizRunner> {
       _picked = o;
       if (o == q.answer) _score++;
     });
-    AppScope.read(context).touchDay();
+    final app = AppScope.read(context);
+    // Yanlış cevaplanan kanji tekrar destesine hemen geri döner.
+    if (o != q.answer) app.weak(q.kanji.split(''));
+    app.touchDay();
+    final k = Db.get(q.kanji);
+    if (app.autoSpeak && q.type == QType.meaning && k != null) Speech.say(Speech.primaryReading(k), context: context);
   }
 
   @override
@@ -76,7 +84,7 @@ class _QuizRunnerState extends State<QuizRunner> {
           const SizedBox(height: 16),
           Row(children: [
             Btn('Yeniden', kind: BtnKind.outline, onTap: () => setState(() {
-                  _qs = QuizBuilder().build(widget.level, count: widget.count, focus: widget.focus);
+                  _qs = _build();
                   _idx = 0;
                   _score = 0;
                   _picked = null;
@@ -91,9 +99,10 @@ class _QuizRunnerState extends State<QuizRunner> {
     }
 
     final q = _qs[_idx];
-    final seg = q.sentence.s[q.target];
     final answered = _picked != null;
     final isReading = q.type == QType.reading;
+    final sentence = q.sentence;
+    final qk = Db.get(q.kanji);
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
@@ -109,29 +118,48 @@ class _QuizRunnerState extends State<QuizRunner> {
         Text('$_score ✓', style: S.mono(t.p.ok)),
       ]),
       const SizedBox(height: 14),
-      Text(isReading ? 'Altı çizili kelime nasıl okunur?' : 'Boşluğa hangi kanji gelir?', style: S.sub(t.p.ink)),
-      const SizedBox(height: 10),
-      PaperCard(
-        padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Ruby(
-                segments: q.sentence.s,
-                size: 22,
-                furigana: false,
-                underline: isReading ? q.target : null,
-                blank: isReading ? null : q.target,
-                blankFill: answered ? seg.t : null,
-                blankColor: answered ? (_picked == q.answer ? t.p.ok : t.p.bad) : null,
-              ),
-              if (answered) Text(q.sentence.tr, style: S.serifItalic(t.p.muted)),
-            ]),
-          ),
-          if (answered)
-            IconButton(tooltip: 'Cümleyi dinle', icon: Icon(Icons.volume_up_outlined, color: t.p.sl, size: 20), onPressed: () => Speech.say(q.sentence.plain)),
-        ]),
+      Text(
+        switch (q.type) {
+          QType.meaning => 'Bu kanji ne anlama gelir?',
+          QType.reading => 'Altı çizili kelime nasıl okunur?',
+          QType.kanji => 'Boşluğa hangi kanji gelir?',
+        },
+        style: S.sub(t.p.ink),
       ),
+      const SizedBox(height: 10),
+      if (sentence == null)
+        PaperCard(
+          padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
+          child: Column(children: [
+            Text(q.kanji, style: S.kanji(t.p.ink, 92).copyWith(height: 1.15)),
+            if (answered && qk != null) ...[const SizedBox(height: 8), Readings(kanji: qk, maxKun: 2, maxOn: 2)],
+          ]),
+        )
+      else
+        PaperCard(
+          padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Ruby(
+                  segments: sentence.s,
+                  size: 22,
+                  furigana: false,
+                  underline: isReading ? q.target : null,
+                  blank: isReading ? null : q.target,
+                  blankFill: answered ? sentence.s[q.target].t : null,
+                  blankColor: answered ? (_picked == q.answer ? t.p.ok : t.p.bad) : null,
+                ),
+                if (answered) ...[
+                  if (isReading) Text(q.answer, style: S.jp(_picked == q.answer ? t.p.ok : t.p.bad, size: 14, bold: true)),
+                  Text(sentence.tr, style: S.serifItalic(t.p.muted)),
+                ],
+              ]),
+            ),
+            if (answered)
+              IconButton(tooltip: 'Cümleyi dinle', icon: Icon(Icons.volume_up_outlined, color: t.p.sl, size: 20), onPressed: () => Speech.say(sentence.plain, context: context)),
+          ]),
+        ),
       const SizedBox(height: 12),
       GridView.count(
         crossAxisCount: 2,
@@ -139,12 +167,12 @@ class _QuizRunnerState extends State<QuizRunner> {
         physics: const NeverScrollableScrollPhysics(),
         mainAxisSpacing: 8,
         crossAxisSpacing: 8,
-        childAspectRatio: isReading ? 2.6 : 1.9,
+        childAspectRatio: q.type == QType.kanji ? 1.9 : 2.6,
         children: [
-          for (final o in q.options) _Option(text: o, kanji: !isReading, state: !answered ? 0 : (o == q.answer ? 1 : (o == _picked ? 2 : 3)), onTap: () => _pick(o)),
+          for (final o in q.options) _Option(text: o, kanji: q.type == QType.kanji, state: !answered ? 0 : (o == q.answer ? 1 : (o == _picked ? 2 : 3)), onTap: () => _pick(o)),
         ],
       ),
-      if (answered && !isReading && q.notes.isNotEmpty) ...[
+      if (answered && q.type == QType.kanji && q.notes.isNotEmpty) ...[
         const SizedBox(height: 12),
         for (final (c, r, m) in q.notes)
           Padding(
@@ -190,7 +218,12 @@ class _Option extends StatelessWidget {
           child: Center(
             child: Opacity(
               opacity: state == 3 ? 0.5 : 1,
-              child: Text(text, style: kanji ? S.kanji(t.p.ink, 34).copyWith(height: 1.2) : S.jp(t.p.ink, size: 18, bold: true)),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Text(text, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: kanji
+                        ? S.kanji(t.p.ink, 34).copyWith(height: 1.2)
+                        : (RegExp(r'[\u3040-\u30ff]').hasMatch(text) ? S.jp(t.p.ink, size: 17, bold: true) : S.strong(t.p.ink).copyWith(fontSize: 15.5))),
+              ),
             ),
           ),
         ),

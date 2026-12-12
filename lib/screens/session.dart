@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../data.dart';
 import '../state.dart';
+import '../speech.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/readings.dart';
 import 'kanji_detail.dart';
 import 'practice.dart';
 import 'quiz.dart';
@@ -62,10 +64,11 @@ class _SessionScreenState extends State<SessionScreen> {
     final t = app.t;
     final step = _s.step;
     final kanji = _s.kanji.where((c) => Db.get(c) != null).toList();
+    final writable = kanji.where((c) => Db.strokes(c) != null).toList();
 
     final Widget body = switch (step) {
       SessionStep.learn when kanji.isNotEmpty => _learn(kanji, t),
-      SessionStep.write when kanji.isNotEmpty => _write(kanji, t),
+      SessionStep.write when writable.isNotEmpty => _write(writable, t),
       SessionStep.learn || SessionStep.write || SessionStep.review => ReviewDeck(
           key: const ValueKey('review'),
           // Kuyruk bu adıma girildiği anda hesaplanır: bugünün yeni kanjileri de içinde.
@@ -79,7 +82,7 @@ class _SessionScreenState extends State<SessionScreen> {
           key: const ValueKey('quiz'),
           level: app.level,
           focus: kanji,
-          count: 8,
+          count: kanji.isEmpty ? 8 : (kanji.length + 4).clamp(5, 10).toInt(),
           doneLabel: 'Dersi bitir',
           onDone: (score) {
             _quizScore = score;
@@ -100,7 +103,13 @@ class _SessionScreenState extends State<SessionScreen> {
             child: ListView(
               controller: _scroll,
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
-              children: [body],
+              children: [
+                if (_s.note != null && step.index <= SessionStep.learn.index) ...[
+                  Text(_s.note!, style: S.label(t.p.muted)),
+                  const SizedBox(height: 10),
+                ],
+                body,
+              ],
             ),
           ),
         ]),
@@ -162,13 +171,17 @@ class _SessionScreenState extends State<SessionScreen> {
         TextSpan(text: '${k.meaning} ', style: S.sub(t.p.ink)),
         TextSpan(text: '· ${k.st} çizgi', style: S.mono(t.p.muted)),
       ])),
+      const SizedBox(height: 10),
+      Readings(kanji: k, maxKun: 2, maxOn: 2),
       const SizedBox(height: 12),
       WritingPad(
         key: _pad,
         char: c,
         mode: WriteMode.guided,
-        onComplete: (_) {
-          AppScope.read(context).touchDay();
+        onComplete: (mistakes) {
+          final app = AppScope.read(context);
+          app.recordWriting(c, mistakes: mistakes, guided: true);
+          if (app.autoSpeak) Speech.say(Speech.primaryReading(k), context: context);
           setState(() => _written = true);
         },
       ),
@@ -234,12 +247,10 @@ class _SessionScreenState extends State<SessionScreen> {
       const SizedBox(height: 4),
       Center(
         child: Btn('Birkaç kanji daha', kind: BtnKind.link, onTap: () {
-          final app = AppScope.read(context);
-          final more = Db.ofLevel(app.level).where((k) => !app.cards.containsKey(k.c) && Db.strokes(k.c) != null).take(3).map((k) => k.c).toList();
-          if (more.isEmpty) return;
-          app.update((s) => s.session = SessionData(dayKey(DateTime.now()), more, SessionStep.learn));
+          final next = AppScope.read(context).extraSession(3);
+          if (next.kanji.isEmpty) return;
           setState(() {
-            _s = app.session!;
+            _s = next;
             _i = 0;
             _reviewed = 0;
             _quizTotal = 0;

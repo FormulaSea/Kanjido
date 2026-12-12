@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'data.dart';
 import 'fsrs.dart';
+import 'planner.dart';
 import 'theme.dart';
 
 enum KanjiStatus { fresh, review, learned }
@@ -15,14 +16,15 @@ String dayKey(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}-${
 
 /// Günlük ders oturumu: hangi gün, hangi yeni kanjiler, hangi adımda.
 class SessionData {
-  SessionData(this.date, this.kanji, this.step);
+  SessionData(this.date, this.kanji, this.step, [this.note]);
   final String date;
   final List<String> kanji;
   SessionStep step;
+  final String? note; // yeni kanji sayısı neden azaltıldı
 
-  Map<String, dynamic> toJson() => {'date': date, 'kanji': kanji, 'step': step.index};
+  Map<String, dynamic> toJson() => {'date': date, 'kanji': kanji, 'step': step.index, if (note != null) 'note': note};
   factory SessionData.fromJson(Map<String, dynamic> j) =>
-      SessionData(j['date'] as String, List<String>.from(j['kanji'] as List), SessionStep.values[j['step'] as int]);
+      SessionData(j['date'] as String, List<String>.from(j['kanji'] as List), SessionStep.values[j['step'] as int], j['note'] as String?);
 }
 
 class Avatar {
@@ -39,16 +41,22 @@ class AppState extends ChangeNotifier {
   AppState(this._prefs);
   final SharedPreferences _prefs;
 
-  String name = 'Kerem';
+  String name = '';
   String themeId = 'ivory';
   int accent = 0;
   int dailyNew = 5;
   bool furigana = true;
   int level = 5;
   Avatar avatar = const Avatar('fuji', '道', 'shu');
-  final Map<String, SrsCard> cards = {};
+  bool autoSpeak = true;
+  final Map<String, SrsCard> cards = {}; // tanıma (anlam + okunuş)
+  final Map<String, SrsCard> writing = {}; // yazma becerisi, ayrı takvim
+  final List<int> recent = []; // son tekrar işaretleri (Mark.index)
   final Map<String, int> days = {};
   SessionData? session;
+
+  bool get onboarded => name.isNotEmpty;
+  Set<String> get known => cards.keys.toSet();
 
   Kt get t => Kt(paletteById(themeId), accent);
 
@@ -65,6 +73,9 @@ class AppState extends ChangeNotifier {
         s.dailyNew = j['dailyNew'] as int? ?? 5;
         s.furigana = j['furigana'] as bool? ?? true;
         s.level = j['level'] as int? ?? 5;
+        s.autoSpeak = j['autoSpeak'] as bool? ?? true;
+        (j['writing'] as Map<String, dynamic>? ?? {}).forEach((k, v) => s.writing[k] = SrsCard.fromJson(v as Map<String, dynamic>));
+        s.recent.addAll(List<int>.from(j['recent'] as List? ?? const []));
         if (j['avatar'] != null) s.avatar = Avatar.fromJson(j['avatar'] as Map<String, dynamic>);
         (j['cards'] as Map<String, dynamic>? ?? {}).forEach((k, v) => s.cards[k] = SrsCard.fromJson(v as Map<String, dynamic>));
         (j['days'] as Map<String, dynamic>? ?? {}).forEach((k, v) => s.days[k] = v as int);
@@ -87,7 +98,10 @@ class AppState extends ChangeNotifier {
         'furigana': furigana,
         'level': level,
         'avatar': avatar.toJson(),
+        'autoSpeak': autoSpeak,
         'cards': cards.map((k, v) => MapEntry(k, v.toJson())),
+        'writing': writing.map((k, v) => MapEntry(k, v.toJson())),
+        'recent': recent,
         'days': days,
         if (session != null) 'session': session!.toJson(),
       }),
@@ -124,8 +138,68 @@ class AppState extends ChangeNotifier {
   void review(String c, Mark mark) => update((s) {
         final now = DateTime.now();
         s.cards[c] = Fsrs.next(s.cards[c] ?? SrsCard.fresh(now), mark, now);
+        s.recent.add(mark.index);
+        if (s.recent.length > 40) s.recent.removeAt(0);
         _bumpDay();
       });
+
+  /// Testte yanlış: kart hemen tekrar destesine döner (aralık bozulmaz).
+  void weak(Iterable<String> chars) => update((s) {
+        final now = DateTime.now();
+        for (final c in chars) {
+          final card = s.cards[c];
+          if (card != null && card.due.isAfter(now)) card.due = now;
+        }
+      });
+
+  /// Yazma sonucu: kılavuzla yazmak "emin değilim" sayılır (kısa aralık),
+  /// serbest ve hatasız yazmak "bildim". Fazla hata ya da ipucu "bilemedim".
+  void recordWriting(String c, {required int mistakes, required bool guided}) => update((s) {
+        final now = DateTime.now();
+        final mark = mistakes > 2 ? Mark.again : (guided || mistakes > 0 ? Mark.hard : Mark.good);
+        s.writing[c] = Fsrs.next(s.writing[c] ?? SrsCard.fresh(now), mark, now);
+        _bumpDay();
+      });
+
+  /// Yazılış sekmesinin sırası ve her kanjinin neden orada olduğu.
+  List<(String, WriteReason)> writingQueue({int max = 8}) {
+    final now = DateTime.now();
+    final today = dayKey(now);
+    final out = <(String, WriteReason)>[];
+    final seen = <String>{};
+    void add(String c, WriteReason r) {
+      if (out.length >= max || seen.contains(c) || Db.strokes(c) == null) return;
+      seen.add(c);
+      out.add((c, r));
+    }
+
+    bool writtenToday(String c) {
+      final w = writing[c]?.lastReview;
+      return w != null && dayKey(w) == today;
+    }
+
+    final ses = session;
+    if (ses != null && ses.date == today) {
+      for (final c in ses.kanji) {
+        if (!writtenToday(c)) add(c, WriteReason.today);
+      }
+    }
+    final due = writing.entries.where((e) => !e.value.due.isAfter(now)).toList()..sort((a, b) => a.value.due.compareTo(b.value.due));
+    for (final e in due) {
+      add(e.key, WriteReason.due);
+    }
+    if (out.length < 4) {
+      for (final c in cards.keys) {
+        if (!writing.containsKey(c)) add(c, WriteReason.unwritten);
+      }
+    }
+    if (out.isEmpty) {
+      for (final c in Planner.nextNew(known, level, 3)) {
+        add(c, WriteReason.next);
+      }
+    }
+    return out;
+  }
 
   void touchDay() => update((s) => s._bumpDay());
 
@@ -151,14 +225,26 @@ class AppState extends ChangeNotifier {
     final today = dayKey(DateTime.now());
     final cur = session;
     if (cur != null && cur.date == today) return cur;
-    final fresh = Db.ofLevel(level).where((k) => !cards.containsKey(k.c) && Db.strokes(k.c) != null).take(dailyNew).map((k) => k.c).toList();
-    final s = SessionData(today, fresh, fresh.isEmpty ? SessionStep.review : SessionStep.learn);
+    final (n, note) = Planner.newCountToday(dailyNew: dailyNew, due: dueChars().length, recent: recent);
+    final fresh = Planner.nextNew(known, level, n);
+    // Seviye bittiyse bir sonrakine geç.
+    final lvs = fresh.map((c) => Db.get(c)!.lv);
+    if (lvs.isNotEmpty && lvs.every((l) => l < level)) level = lvs.first;
+    final s = SessionData(today, fresh, fresh.isEmpty ? SessionStep.review : SessionStep.learn, note);
     session = s; // build sırasında çağrılabilir: dinleyicileri tetiklemeden kaydet
     _save();
     return s;
   }
 
   void setStep(SessionStep step) => update((s) => s.session?.step = step);
+
+  /// Bugünkü dersi bitirdikten sonra birkaç kanji daha.
+  SessionData extraSession(int n) {
+    final more = Planner.nextNew(known, level, n);
+    final s = SessionData(dayKey(DateTime.now()), more, more.isEmpty ? SessionStep.done : SessionStep.learn);
+    update((st) => st.session = s);
+    return s;
+  }
 }
 
 /// Durumu ağaca yayan sarmalayıcı.
