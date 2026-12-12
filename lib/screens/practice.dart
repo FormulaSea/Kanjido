@@ -371,21 +371,12 @@ class _PracticeScreenState extends State<PracticeScreen> {
             },
           ),
     ];
-    final btnW = <Widget>[
-        const SizedBox(height: 14),
-        if (_mode == WriteMode.watch)
-          Btn('Tekrar oynat', icon: Icons.play_arrow_rounded, onTap: () => setState(() => _play++))
-        else
-          Row(children: [
-            Btn('Geri al', kind: BtnKind.outline, icon: Icons.undo, onTap: () => _pad.currentState?.undo()),
-            const SizedBox(width: 8),
-            Btn('Temizle', kind: BtnKind.outline, onTap: () {
-              _pad.currentState?.reset();
-              setState(() => _complete = false);
-            }),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Btn(
+    void clear() {
+      _pad.currentState?.reset();
+      setState(() => _complete = false);
+    }
+
+    final Widget primaryBtn = Btn(
                 _complete ? (last ? 'Bitir' : 'Sonraki kanji') : 'İpucu',
                 expand: true,
                 onTap: _complete
@@ -406,9 +397,30 @@ class _PracticeScreenState extends State<PracticeScreen> {
                         }
                       }
                     : () => _pad.currentState?.showHint(),
-              ),
-            ),
-          ]),
+              );
+
+    final btnW = <Widget>[
+        const SizedBox(height: 14),
+        if (_mode == WriteMode.watch)
+          Btn('Tekrar oynat', icon: Icons.play_arrow_rounded, onTap: () => setState(() => _play++))
+        else
+          (isWide(context)
+              ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  primaryBtn,
+                  const SizedBox(height: 8),
+                  Row(children: [
+                    Expanded(child: Btn('Geri al', kind: BtnKind.outline, icon: Icons.undo, expand: true, onTap: () => _pad.currentState?.undo())),
+                    const SizedBox(width: 8),
+                    Expanded(child: Btn('Temizle', kind: BtnKind.outline, expand: true, onTap: clear)),
+                  ]),
+                ])
+              : Row(children: [
+                  Btn('Geri al', kind: BtnKind.outline, icon: Icons.undo, onTap: () => _pad.currentState?.undo()),
+                  const SizedBox(width: 8),
+                  Btn('Temizle', kind: BtnKind.outline, onTap: clear),
+                  const SizedBox(width: 8),
+                  Expanded(child: primaryBtn),
+                ])),
     ];
     final setW = <Widget>[
         if (_queue.length > 1)
