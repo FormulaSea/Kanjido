@@ -60,7 +60,11 @@ jobs:
           fi
 
       - name: APK
-        run: flutter build apk --release --target-platform android-arm64
+        run: |
+          flutter build apk --release --target-platform android-arm64 \
+            --build-number=${{ github.run_number }} \
+            --dart-define=BUILD_NUMBER=${{ github.run_number }} \
+            --dart-define=UPDATE_REPO=FormulaSea/kanjido-releases
 
       - name: Yayınla
         env:
@@ -74,6 +78,18 @@ jobs:
             --target "${{ github.sha }}" --prerelease \
             --title "Kanjidō Flutter APK #${{ github.run_number }}" \
             --notes "Flutter sürümü, android-flutter dalı (${{ github.sha }}). Telefona indirip kurun; bilinmeyen kaynaklardan yüklemeye izin vermeniz gerekebilir."
+
+      - name: Açık sürüm reposuna yayınla (uygulama içi güncelleme)
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then echo "RELEASES_TOKEN yok: uygulama içi güncelleme yayınlanmadı."; exit 0; fi
+          git log -1 --pretty=%B | sed '/^$/d;/Co-Authored-By/d' > notes.txt
+          APK=$(ls Kanjido-flutter-*.apk)
+          gh release create "build-${{ github.run_number }}" "$APK" \
+            --repo FormulaSea/kanjido-releases \
+            --title "Kanjidō · yapı ${{ github.run_number }}" \
+            --notes-file notes.txt
 
       - uses: actions/upload-artifact@v4
         if: always()

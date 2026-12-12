@@ -102,7 +102,7 @@ class _SessionScreenState extends State<SessionScreen> {
           Expanded(
             child: ListView(
               controller: _scroll,
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+              padding: EdgeInsets.fromLTRB(_side(context), 12, _side(context), 28),
               children: [
                 if (_s.note != null && step.index <= SessionStep.learn.index) ...[
                   Text(_s.note!, style: S.label(t.p.muted)),
@@ -115,6 +115,11 @@ class _SessionScreenState extends State<SessionScreen> {
         ]),
       ),
     );
+  }
+
+  double _side(BuildContext context) {
+    final w = MediaQuery.sizeOf(context).width;
+    return w > 792 ? (w - 760) / 2 : 16;
   }
 
   Widget _learn(List<String> kanji, Kt t) {

@@ -5,7 +5,9 @@ import '../state.dart';
 import '../theme.dart';
 import '../widgets/avatar.dart';
 import '../widgets/common.dart';
+import '../update.dart';
 import 'avatar_picker.dart';
+import 'update_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
@@ -91,7 +93,7 @@ class ProfileScreen extends StatelessWidget {
         const SectionHeader(title: 'Tema', jp: '色'),
         const SizedBox(height: 12),
         GridView.count(
-          crossAxisCount: 4,
+          crossAxisCount: isWide(context) ? 8 : 4,
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           mainAxisSpacing: 8,
@@ -200,7 +202,18 @@ class ProfileScreen extends StatelessWidget {
           style: S.label(t.p.muted),
         ),
         const SizedBox(height: 10),
-        Text('Kanjidō 漢字道 · ${Db.kanji.length} kanji', style: S.mono(t.p.sl, size: 11)),
+        Row(children: [
+          Expanded(child: Text('Kanjidō 漢字道 · yapı ${Updater.build} · ${Db.kanji.length} kanji', style: S.mono(t.p.sl, size: 11))),
+          Btn('Güncellemeleri denetle', kind: BtnKind.link, onTap: () async {
+            final info = await Updater.check();
+            if (!context.mounted) return;
+            if (info != null) {
+              await UpdateScreen.open(context, info);
+            } else {
+              ScaffoldMessenger.maybeOf(context)?.showSnackBar(const SnackBar(content: Text('En güncel sürümü kullanıyorsun.')));
+            }
+          }),
+        ]),
       ],
     );
   }

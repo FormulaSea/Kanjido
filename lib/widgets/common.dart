@@ -5,26 +5,33 @@ import '../state.dart';
 import '../theme.dart';
 import 'avatar.dart';
 
-/// Tek zeminli sayfa iskeleti.
+/// Tablet / geniş ekran.
+bool isWide(BuildContext context) => MediaQuery.sizeOf(context).width >= 720;
+
+/// Tek zeminli sayfa iskeleti. Geniş ekranda içerik [maxWidth] ile ortalanır.
 class KPage extends StatelessWidget {
-  const KPage({super.key, required this.header, required this.children, this.footer, this.scroll = true, this.padding = 16});
+  const KPage({super.key, required this.header, required this.children, this.footer, this.scroll = true, this.padding = 16, this.maxWidth = 760});
   final Widget header;
   final List<Widget> children;
   final Widget? footer;
   final bool scroll;
-  final double padding;
+  final double padding, maxWidth;
 
   @override
   Widget build(BuildContext context) {
     final t = AppScope.of(context).t;
-    final body = scroll
-        ? ListView(padding: EdgeInsets.fromLTRB(padding, 4, padding, 28), children: children)
-        : Padding(padding: EdgeInsets.fromLTRB(padding, 4, padding, 0), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children));
     return Scaffold(
       backgroundColor: t.p.bg,
       body: SafeArea(
         bottom: false,
-        child: Column(children: [header, Expanded(child: body), ?footer]),
+        child: LayoutBuilder(builder: (context, c) {
+          final side = c.maxWidth > maxWidth + 2 * padding ? (c.maxWidth - maxWidth) / 2 : padding;
+          final body = scroll
+              ? ListView(padding: EdgeInsets.fromLTRB(side, 4, side, 28), children: children)
+              : Padding(padding: EdgeInsets.fromLTRB(side, 4, side, 0), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children));
+          Widget limit(Widget w) => side > padding ? Padding(padding: EdgeInsets.symmetric(horizontal: side - padding), child: w) : w;
+          return Column(children: [limit(header), Expanded(child: body), if (footer != null) limit(footer!)]);
+        }),
       ),
     );
   }

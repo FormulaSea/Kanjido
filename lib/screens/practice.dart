@@ -100,9 +100,11 @@ class WritingPadState extends State<WritingPad> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, c) => _build(context, c.maxWidth));
+
+  Widget _build(BuildContext context, double avail) {
     final t = AppScope.of(context).t;
-    final double size = widget.size ?? (MediaQuery.of(context).size.width - 60).clamp(200.0, 380.0).toDouble();
+    final double size = widget.size ?? (avail - 8).clamp(200.0, isWide(context) ? 480.0 : 380.0).toDouble();
     final scale = 109 / size;
     final total = _paths.length;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -318,9 +320,7 @@ class _PracticeScreenState extends State<PracticeScreen> {
       if (r != null) counts[r] = (counts[r] ?? 0) + 1;
     }
 
-    return KPage(
-      header: header,
-      children: [
+    final titleW = <Widget>[
         PageTitle(
           over: _queue.length > 1 ? '${_idx + 1} / ${_queue.length}${counts.isEmpty ? '' : ' · ${counts.entries.map((e) => '${e.value} ${e.key.label.toLowerCase()}').join(' · ')}'}' : null,
           title: 'Yazılış',
@@ -329,7 +329,11 @@ class _PracticeScreenState extends State<PracticeScreen> {
             if (k != null) TextSpan(text: ' · ${k.shortMeaning} · ${k.st} çizgi', style: S.mono(t.p.muted)),
           ])),
         ),
+    ];
+    final readingsW = <Widget>[
         if (k != null) ...[const SizedBox(height: 12), Readings(kanji: k)],
+    ];
+    final segW = <Widget>[
         const SizedBox(height: 14),
         Segmented<WriteMode>(
           value: _mode,
@@ -340,12 +344,16 @@ class _PracticeScreenState extends State<PracticeScreen> {
           }),
           options: const [(WriteMode.watch, 'İzle'), (WriteMode.guided, 'Kılavuzlu'), (WriteMode.free, 'Serbest')],
         ),
+    ];
+    final padW = <Widget>[
         const SizedBox(height: 14),
         if (_mode == WriteMode.watch)
-          Center(
-            child: Container(
-              decoration: BoxDecoration(color: t.p.paper, border: Border.all(color: t.p.line2), borderRadius: BorderRadius.circular(10)),
-              child: KanjiStrokes(char: char, size: (MediaQuery.of(context).size.width - 62).clamp(200.0, 378.0).toDouble(), guides: true, numbers: true, playKey: _play, strokeWidth: 5),
+          LayoutBuilder(
+            builder: (context, bc) => Center(
+              child: Container(
+                decoration: BoxDecoration(color: t.p.paper, border: Border.all(color: t.p.line2), borderRadius: BorderRadius.circular(10)),
+                child: KanjiStrokes(char: char, size: (bc.maxWidth - 10).clamp(200.0, isWide(context) ? 478.0 : 378.0).toDouble(), guides: true, numbers: true, playKey: _play, strokeWidth: 5),
+              ),
             ),
           )
         else
@@ -362,6 +370,8 @@ class _PracticeScreenState extends State<PracticeScreen> {
               });
             },
           ),
+    ];
+    final btnW = <Widget>[
         const SizedBox(height: 14),
         if (_mode == WriteMode.watch)
           Btn('Tekrar oynat', icon: Icons.play_arrow_rounded, onTap: () => setState(() => _play++))
@@ -399,6 +409,8 @@ class _PracticeScreenState extends State<PracticeScreen> {
               ),
             ),
           ]),
+    ];
+    final setW = <Widget>[
         if (_queue.length > 1)
           Container(
             margin: const EdgeInsets.only(top: 18),
@@ -432,7 +444,20 @@ class _PracticeScreenState extends State<PracticeScreen> {
                 ),
             ]),
           ),
-      ],
+    ];
+
+    if (isWide(context)) {
+      return KPage(header: header, maxWidth: 1040, children: [
+        ...titleW,
+        const SizedBox(height: 8),
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(flex: 5, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: padW)),
+          const SizedBox(width: 24),
+          Expanded(flex: 4, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [...readingsW, ...segW, ...btnW, ...setW])),
+        ]),
+      ]);
+    }
+    return KPage(header: header, children: [...titleW, ...readingsW, ...segW, ...padW, ...btnW, ...setW]
     );
   }
 }

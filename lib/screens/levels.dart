@@ -80,7 +80,7 @@ class _LevelsScreenState extends State<LevelsScreen> {
         ),
         const SizedBox(height: 12),
         GridView.count(
-          crossAxisCount: 5,
+          crossAxisCount: isWide(context) ? 9 : 5,
           mainAxisSpacing: 8,
           crossAxisSpacing: 8,
           childAspectRatio: 0.9,

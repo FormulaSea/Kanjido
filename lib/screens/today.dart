@@ -46,10 +46,7 @@ class TodayScreen extends StatelessWidget {
     final due = app.dueChars().length;
     final (newToday, _) = Planner.newCountToday(dailyNew: app.dailyNew, due: due, recent: app.recent);
 
-    return KPage(
-      header: const AppHeader(),
-      children: [
-        Row(children: [
+    final greeting = Row(children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('${_days[now.weekday - 1]}, ${now.day} ${_months[now.month - 1]}', style: S.label(t.p.muted)),
@@ -59,9 +56,8 @@ class TodayScreen extends StatelessWidget {
           ),
           const SizedBox(width: 12),
           Hanko(app.streak),
-        ]),
-        const SizedBox(height: 14),
-        Material(
+        ]);
+    final cta = Material(
           color: t.p.ink,
           borderRadius: BorderRadius.circular(12),
           child: InkWell(
@@ -90,9 +86,8 @@ class TodayScreen extends StatelessWidget {
               ]),
             ),
           ),
-        ),
-        const SizedBox(height: 12),
-        Container(
+        );
+    final map = Container(
           decoration: BoxDecoration(color: t.p.paper, border: Border.all(color: t.p.line), borderRadius: BorderRadius.circular(16)),
           clipBehavior: Clip.antiAlias,
           child: Column(children: [
@@ -117,9 +112,8 @@ class TodayScreen extends StatelessWidget {
               ]),
             ),
           ]),
-        ),
-        const SizedBox(height: 12),
-        Container(
+        );
+    final kanjiCard = Container(
           padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
           decoration: BoxDecoration(color: t.p.paper, border: Border.all(color: t.p.line), borderRadius: BorderRadius.circular(16)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -165,8 +159,26 @@ class TodayScreen extends StatelessWidget {
               Btn('Diğer örnek cümleler', kind: BtnKind.link, onTap: () => Navigator.of(context).push(route(SentencesScreen(char: k.c)))),
             ]),
           ]),
-        ),
-      ],
+        );
+
+    if (isWide(context)) {
+      return KPage(
+        header: const AppHeader(),
+        maxWidth: 1080,
+        children: [
+          greeting,
+          const SizedBox(height: 16),
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [cta, const SizedBox(height: 12), map])),
+            const SizedBox(width: 16),
+            Expanded(child: kanjiCard),
+          ]),
+        ],
+      );
+    }
+    return KPage(
+      header: const AppHeader(),
+      children: [greeting, const SizedBox(height: 14), cta, const SizedBox(height: 12), map, const SizedBox(height: 12), kanjiCard],
     );
   }
 }

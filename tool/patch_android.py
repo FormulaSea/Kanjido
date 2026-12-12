@@ -23,6 +23,10 @@ if "TTS_SERVICE" not in m:
         m = m.replace("<queries>", "<queries>\n        " + tts, 1)
     else:
         m = m.replace("</manifest>", "    <queries>\n        " + tts + "\n    </queries>\n</manifest>")
+perms = ["android.permission.INTERNET", "android.permission.REQUEST_INSTALL_PACKAGES"]
+for perm in perms:
+    if perm not in m:
+        m = m.replace("<application", f'<uses-permission android:name="{perm}"/>\n    <application', 1)
 manifest.write_text(m)
 
 dens = {"mdpi": 1, "hdpi": 1.5, "xhdpi": 2, "xxhdpi": 3, "xxxhdpi": 4}

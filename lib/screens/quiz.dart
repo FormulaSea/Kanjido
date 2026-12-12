@@ -162,7 +162,7 @@ class _QuizRunnerState extends State<QuizRunner> {
         ),
       const SizedBox(height: 12),
       GridView.count(
-        crossAxisCount: 2,
+        crossAxisCount: isWide(context) ? 4 : 2,
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
         mainAxisSpacing: 8,
