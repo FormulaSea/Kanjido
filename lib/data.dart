@@ -1,0 +1,267 @@
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:flutter/services.dart' show rootBundle;
+
+class Kanji {
+  Kanji(this.c, this.lv, this.st, this.fr, this.on, this.kun, this.en, this.tr);
+  final String c;
+  final int lv, st, fr;
+  final List<String> on, kun, en;
+  final String? tr;
+
+  String get meaning => tr ?? en.join(', ').toLowerCase();
+  String get shortMeaning => meaning.split(',').first;
+
+  factory Kanji.fromJson(Map<String, dynamic> j) => Kanji(
+        j['c'] as String,
+        j['lv'] as int,
+        j['st'] as int,
+        j['fr'] as int,
+        List<String>.from(j['on'] as List),
+        List<String>.from(j['kun'] as List),
+        List<String>.from(j['en'] as List),
+        j['tr'] as String?,
+      );
+}
+
+class Word {
+  Word(this.id, this.w, this.r, this.tr, this.k);
+  final int id;
+  final String w, r, tr;
+  final List<String> k;
+}
+
+class Segment {
+  const Segment(this.t, [this.r]);
+  final String t;
+  final String? r;
+}
+
+class Sentence {
+  Sentence(this.id, this.s, this.tr, this.lv, this.k);
+  final int id;
+  final List<Segment> s;
+  final String tr;
+  final int lv;
+  final List<String> k;
+  String get plain => s.map((e) => e.t).join();
+}
+
+class StrokeData {
+  StrokeData(this.paths, this.numbers);
+  final List<String> paths;
+  final List<(double, double)> numbers;
+}
+
+class LevelInfo {
+  const LevelInfo(this.lv, this.name);
+  final int lv;
+  final String name;
+}
+
+const levels = [
+  LevelInfo(5, 'Başlangıç'),
+  LevelInfo(4, 'Temel'),
+  LevelInfo(3, 'Orta'),
+  LevelInfo(2, 'Orta-üst'),
+  LevelInfo(1, 'İleri'),
+];
+
+bool isKanjiChar(String ch) {
+  final c = ch.runes.first;
+  return (c >= 0x4e00 && c <= 0x9fff) || (c >= 0x3400 && c <= 0x4dbf);
+}
+
+String toHiragana(String s) => String.fromCharCodes(s.runes.map((c) => (c >= 0x30a1 && c <= 0x30f6) ? c - 0x60 : c));
+
+/// Uygulamaya gömülü tüm içerik.
+class Db {
+  Db._();
+  static late List<Kanji> kanji;
+  static late Map<String, Kanji> _byChar;
+  static late Map<String, StrokeData> _strokes;
+  static late Map<String, List<String>> _elements;
+  static late List<Word> words;
+  static late List<Sentence> sentences;
+
+  static Future<void> load() async {
+    Future<dynamic> read(String f) async => jsonDecode(await rootBundle.loadString('assets/data/$f'));
+    final k = await read('kanji.json') as List;
+    kanji = k.map((e) => Kanji.fromJson(e as Map<String, dynamic>)).toList();
+    _byChar = {for (final x in kanji) x.c: x};
+    final s = await read('strokes.json') as Map<String, dynamic>;
+    _strokes = s.map((key, v) {
+      final m = v as Map<String, dynamic>;
+      return MapEntry(
+        key,
+        StrokeData(
+          List<String>.from(m['p'] as List),
+          (m['n'] as List).map((p) {
+            final l = p as List;
+            return ((l[0] as num).toDouble(), (l[1] as num).toDouble());
+          }).toList(),
+        ),
+      );
+    });
+    final el = await read('elements.json') as Map<String, dynamic>;
+    _elements = el.map((key, v) => MapEntry(key, List<String>.from(v as List)));
+    final w = await read('words.json') as List;
+    words = w.map((e) {
+      final m = e as Map<String, dynamic>;
+      return Word(m['id'] as int, m['w'] as String, m['r'] as String, m['tr'] as String, List<String>.from(m['k'] as List));
+    }).toList();
+    final se = await read('sentences.json') as List;
+    sentences = se.map((e) {
+      final m = e as Map<String, dynamic>;
+      final segs = (m['s'] as List).map((x) {
+        final sm = x as Map<String, dynamic>;
+        return Segment(sm['t'] as String, sm['r'] as String?);
+      }).toList();
+      return Sentence(m['id'] as int, segs, m['tr'] as String, m['lv'] as int, List<String>.from(m['k'] as List));
+    }).toList();
+  }
+
+  static Kanji? get(String c) => _byChar[c];
+  static List<Kanji> ofLevel(int lv) => kanji.where((k) => k.lv == lv).toList();
+  static StrokeData? strokes(String c) => _strokes[c];
+  static List<String> elements(String c) => _elements[c] ?? const [];
+  static List<Sentence> sentencesFor(String c) => sentences.where((s) => s.k.contains(c)).toList();
+
+  static List<Word> wordsFor(String c) {
+    final list = words.where((w) => w.k.contains(c)).toList();
+    int rank(Word w) => w.w == c ? 0 : (w.w.startsWith(c) ? 1 : 2);
+    list.sort((a, b) {
+      final r = rank(a).compareTo(rank(b));
+      return r != 0 ? r : a.w.length.compareTo(b.w.length);
+    });
+    return list;
+  }
+
+  /// Okunuşun yalın hiragana biçimleri.
+  static List<String> readingKeys(Kanji k) => [...k.on.map(toHiragana), ...k.kun.map((r) => r.replaceAll('-', ''))];
+}
+
+// ---------------- Test soruları ----------------
+enum QType { reading, kanji }
+
+class Question {
+  Question({required this.type, required this.sentence, required this.target, required this.options, required this.answer, this.reading = '', this.notes = const []});
+  final QType type;
+  final Sentence sentence;
+  final int target;
+  final List<String> options;
+  final String answer;
+  final String reading;
+  final List<(String, String, String)> notes; // kanji, okunuş, anlam
+}
+
+class QuizBuilder {
+  QuizBuilder([int? seed]) : _rnd = Random(seed);
+  final Random _rnd;
+  final _used = <String>{};
+
+  List<T> _shuffle<T>(Iterable<T> it) => it.toList()..shuffle(_rnd);
+
+  List<Question> build(int level, {int count = 10, List<String> focus = const []}) {
+    final out = <Question>[];
+    for (var n = 0; n < count * 4 && out.length < count; n++) {
+      final q = out.length.isEven ? _reading(level, focus) : _kanjiChoice(level, focus);
+      if (q != null) out.add(q);
+    }
+    return out;
+  }
+
+  Iterable<Sentence> _pool(int level, List<String> focus) {
+    final all = Db.sentences.where((s) => s.lv >= level);
+    if (focus.isEmpty) return _shuffle(all);
+    final f = all.where((s) => s.k.any(focus.contains));
+    return [..._shuffle(f), ..._shuffle(all)];
+  }
+
+  Question? _reading(int level, List<String> focus) {
+    for (final s in _pool(level, focus)) {
+      final idxs = _shuffle(List.generate(s.s.length, (i) => i).where((i) {
+        final seg = s.s[i];
+        return seg.r != null && seg.t.split('').where(isKanjiChar).length >= 2;
+      }));
+      for (final i in idxs) {
+        final seg = s.s[i];
+        if (_used.contains('r:${seg.t}')) continue;
+        final answer = seg.r!;
+        final chars = seg.t.split('');
+        final combos = <String>[];
+        if (chars.every(isKanjiChar)) {
+          var acc = [''];
+          for (final ch in chars) {
+            final k = Db.get(ch);
+            if (k == null) {
+              acc = [];
+              break;
+            }
+            final rs = Db.readingKeys(k).where((r) => r.length <= 3).toSet().take(4);
+            acc = [for (final a in acc) for (final r in rs) a + r].take(40).toList();
+          }
+          combos.addAll(acc);
+        }
+        final fromCombos = _shuffle(combos.where((c) => c != answer && (c.length - answer.length).abs() <= 2));
+        final fromWords = _shuffle(Db.words.where((w) => w.r != answer && (w.r.length - answer.length).abs() <= 1 && w.w.split('').any(isKanjiChar)).map((w) => w.r));
+        final distractors = <String>{...fromCombos.take(3), ...fromWords}..remove(answer);
+        if (distractors.length < 3) continue;
+        _used.add('r:${seg.t}');
+        return Question(type: QType.reading, sentence: s, target: i, options: _shuffle([answer, ...distractors.take(3)]), answer: answer);
+      }
+    }
+    return null;
+  }
+
+  Question? _kanjiChoice(int level, List<String> focus) {
+    final levelKanji = Db.kanji.where((k) => k.lv >= level && Db.strokes(k.c) != null).toList();
+    for (final s in _pool(level, focus)) {
+      final idxs = _shuffle(List.generate(s.s.length, (i) => i).where((i) {
+        final seg = s.s[i];
+        return seg.r != null && seg.t.length == 1 && isKanjiChar(seg.t);
+      }));
+      for (final i in idxs) {
+        final seg = s.s[i];
+        final target = Db.get(seg.t);
+        if (target == null || _used.contains('k:${seg.t}')) continue;
+        final reading = seg.r!;
+        final els = Db.elements(target.c);
+        final homophones = levelKanji.where((k) => k.c != target.c && Db.readingKeys(k).any((r) => r == reading || r.startsWith(reading)));
+        final lookalikes = levelKanji.where((k) {
+          if (k.c == target.c) return false;
+          final e2 = Db.elements(k.c);
+          return e2.any(els.contains) || e2.contains(target.c) || els.contains(k.c);
+        });
+        final picks = <Kanji>[];
+        void add(Iterable<Kanji> list, int n) {
+          for (final k in _shuffle(list)) {
+            if (picks.length >= 3 || n <= 0) break;
+            if (!picks.contains(k) && k.c != target.c) {
+              picks.add(k);
+              n--;
+            }
+          }
+        }
+
+        add(homophones, 2);
+        add(lookalikes, 2);
+        add(levelKanji, 3);
+        if (picks.length < 3) continue;
+        _used.add('k:${seg.t}');
+        final options = _shuffle([target, ...picks]);
+        return Question(
+          type: QType.kanji,
+          sentence: s,
+          target: i,
+          reading: reading,
+          options: options.map((k) => k.c).toList(),
+          answer: target.c,
+          notes: options.map((k) => (k.c, Db.readingKeys(k).take(2).join('・'), k.meaning)).toList(),
+        );
+      }
+    }
+    return null;
+  }
+}
