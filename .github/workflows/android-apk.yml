@@ -1,0 +1,75 @@
+name: Android APK
+
+# Her push'ta (main ve android-* dalları) ya da Actions sekmesinden elle çalıştırıldığında
+# yüklenebilir bir APK derler ve "apk-<numara>" adlı bir ön-sürüme (pre-release) ekler.
+on:
+  push:
+    branches: [main, 'android-*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Bağımlılıklar
+        run: npm ci
+
+      - name: Tür kontrolü ve veri doğrulama
+        run: |
+          npx tsc --noEmit
+          node -e "const k=require('./src/data/generated/kanji.json');if(k.length<2000)process.exit(1)"
+
+      - name: Android projesini üret (expo prebuild)
+        run: npx expo prebuild --platform android --no-install
+        env:
+          CI: 1
+
+      - name: APK derle (release, arm64)
+        working-directory: android
+        run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon
+
+      - name: APK'yı adlandır
+        id: apk
+        run: |
+          VERSION=$(node -p "require('./app.json').expo.version")
+          NAME="Kanjido-${VERSION}-${GITHUB_RUN_NUMBER}.apk"
+          cp android/app/build/outputs/apk/release/app-release.apk "$NAME"
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          ls -lh "$NAME"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.apk.outputs.name }}
+          path: ${{ steps.apk.outputs.name }}
+
+      - name: Ön-sürüm olarak yayınla
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "apk-${GITHUB_RUN_NUMBER}" "${{ steps.apk.outputs.name }}" \
+            --prerelease \
+            --target "$GITHUB_SHA" \
+            --title "Kanjidō APK #${GITHUB_RUN_NUMBER} (${GITHUB_REF_NAME})" \
+            --notes "Dal: ${GITHUB_REF_NAME} · Commit: ${GITHUB_SHA::7}. Telefonda bu sayfadan .apk dosyasını indirip kur (bilinmeyen kaynaklardan yüklemeye izin vermen gerekebilir)."
