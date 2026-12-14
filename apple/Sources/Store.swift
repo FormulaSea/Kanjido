@@ -21,6 +21,12 @@ struct SessionData: Codable, Hashable {
     var note: String? = nil
 }
 
+struct AvatarChoice: Codable, Hashable {
+    var kind = "fuji"
+    var kanji = "道"
+    var tint = "shu"
+}
+
 struct Saved: Codable {
     var name = ""
     var themeId = "ivory"
@@ -29,11 +35,40 @@ struct Saved: Codable {
     var furigana = true
     var level = 5
     var autoSpeak = true
+    var speechRate = 1 // 0 çok yavaş, 1 yavaş, 2 normal
+    var penSize = 1 // 0 ince, 1 orta, 2 kalın
+    var avatar = AvatarChoice()
     var cards: [String: SrsCard] = [:]
     var writing: [String: SrsCard] = [:]
     var recent: [Int] = []
     var days: [String: Int] = [:]
     var session: SessionData? = nil
+
+    enum CodingKeys: String, CodingKey {
+        case name, themeId, accent, dailyNew, furigana, level, autoSpeak, speechRate, penSize, avatar, cards, writing, recent, days, session
+    }
+
+    init() {}
+
+    /// Eksik alanlar varsayılanla doldurulur: yeni sürüm eski kaydı silmez.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        name = try c.decodeIfPresent(String.self, forKey: .name) ?? name
+        themeId = try c.decodeIfPresent(String.self, forKey: .themeId) ?? themeId
+        accent = try c.decodeIfPresent(Int.self, forKey: .accent) ?? accent
+        dailyNew = try c.decodeIfPresent(Int.self, forKey: .dailyNew) ?? dailyNew
+        furigana = try c.decodeIfPresent(Bool.self, forKey: .furigana) ?? furigana
+        level = try c.decodeIfPresent(Int.self, forKey: .level) ?? level
+        autoSpeak = try c.decodeIfPresent(Bool.self, forKey: .autoSpeak) ?? autoSpeak
+        speechRate = try c.decodeIfPresent(Int.self, forKey: .speechRate) ?? speechRate
+        penSize = try c.decodeIfPresent(Int.self, forKey: .penSize) ?? penSize
+        avatar = (try? c.decodeIfPresent(AvatarChoice.self, forKey: .avatar)) ?? avatar
+        cards = (try? c.decodeIfPresent([String: SrsCard].self, forKey: .cards)) ?? cards
+        writing = (try? c.decodeIfPresent([String: SrsCard].self, forKey: .writing)) ?? writing
+        recent = (try? c.decodeIfPresent([Int].self, forKey: .recent)) ?? recent
+        days = (try? c.decodeIfPresent([String: Int].self, forKey: .days)) ?? days
+        session = try? c.decodeIfPresent(SessionData.self, forKey: .session)
+    }
 }
 
 struct WriteItem: Identifiable, Hashable {
@@ -47,7 +82,10 @@ final class Store: ObservableObject {
     private static let key = "kanjido.v2"
 
     @Published var s: Saved {
-        didSet { save() }
+        didSet {
+            save()
+            Speech.rateIndex = s.speechRate
+        }
     }
 
     private let ephemeral: Bool
@@ -61,6 +99,7 @@ final class Store: ObservableObject {
         } else {
             s = Saved()
         }
+        Speech.rateIndex = s.speechRate
     }
 
     private func save() {

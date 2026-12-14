@@ -141,9 +141,7 @@ struct Sidebar: View {
                 nav.showProfile = true
             } label: {
                 HStack(spacing: 10) {
-                    Text(String(store.s.name.prefix(1)).uppercased())
-                        .font(.system(size: 16, weight: .semibold)).foregroundStyle(th.paper)
-                        .frame(width: 40, height: 40).background(th.ink, in: Circle())
+                    AvatarView(avatar: store.s.avatar, size: 40)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(store.s.name).font(.system(size: 15, weight: .semibold)).lineLimit(1)
                         Text("N\(store.s.level) · \(levelName(store.s.level))").font(.system(size: 12)).foregroundStyle(th.muted)
@@ -225,7 +223,7 @@ struct Screen<Content: View>: View {
                     HStack(spacing: 10) {
                         Hanko(days: store.streak)
                         Button { nav.showProfile = true } label: {
-                            Image(systemName: "person.crop.circle").font(.system(size: 22)).foregroundStyle(th.ink).frame(width: 44, height: 44)
+                            AvatarView(avatar: store.s.avatar, size: 36).frame(width: 44, height: 44)
                         }
                         .accessibilityLabel("Profil ve ayarlar")
                     }

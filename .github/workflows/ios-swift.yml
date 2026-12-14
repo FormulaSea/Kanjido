@@ -95,8 +95,6 @@ jobs:
           cp ../assets/data/*.json Resources/
           cp ../assets/fonts/KleeOne-*.ttf ../assets/fonts/BIZUDPGothic-*.ttf ../assets/fonts/NotoSerifJP-*.ttf Resources/
           brew list xcodegen >/dev/null 2>&1 || HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen
-          # Ekran görüntüleri yatay alınır: dikey yönler geçici olarak kapatılır.
-          sed -i '' '/UIInterfaceOrientationPortrait/d' project.yml
           xcodegen generate
           UDID=$(xcrun simctl list devices available -j | python3 -c "
           import json,sys
@@ -129,8 +127,6 @@ jobs:
           }
           shot today -demo
           shot write -demo -tab write
-          shot levels -demo -tab levels
-          shot review -demo -tab review
-          shot session -demo -session
+          shot profile -demo -profile
+          shot avatars -demo -profile -avatars
           shot night -demo -theme night
-          shot aizome-write -demo -tab write -theme aizome

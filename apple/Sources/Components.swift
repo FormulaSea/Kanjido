@@ -5,17 +5,98 @@ import SwiftUI
 enum Speech {
     private static let synth = AVSpeechSynthesizer()
     private static var prepared = false
+    static var rateIndex = 1
+    static let rateNames = ["Çok yavaş", "Yavaş", "Normal"]
+    private static let rates: [Float] = [0.22, 0.3, 0.4]
 
-    static func say(_ text: String, rate: Float = 0.42) {
+    /// Cihazdaki en kaliteli Japonca ses (geliştirilmiş/premium varsa o).
+    private static let voice: AVSpeechSynthesisVoice? = {
+        let ja = AVSpeechSynthesisVoice.speechVoices().filter { $0.language == "ja-JP" }
+        return ja.max { $0.quality.rawValue < $1.quality.rawValue } ?? AVSpeechSynthesisVoice(language: "ja-JP")
+    }()
+
+    static func say(_ text: String) {
         if !prepared {
             prepared = true
             try? AVAudioSession.sharedInstance().setCategory(.playback, options: [.mixWithOthers])
         }
         synth.stopSpeaking(at: .immediate)
         let u = AVSpeechUtterance(string: text)
-        u.voice = AVSpeechSynthesisVoice(language: "ja-JP")
-        u.rate = rate
+        u.voice = voice
+        u.rate = rates[min(max(rateIndex, 0), rates.count - 1)]
+        u.preUtteranceDelay = 0.05
         synth.speak(u)
+    }
+}
+
+/// Profil resmi: manzara/kültür çizimi ya da kanji mührü.
+struct AvatarTint {
+    let name: String
+    let bg: Color
+    let ink: Color
+    let ring: Color
+}
+
+let avatarTints: [(String, AvatarTint)] = [
+    ("washi", AvatarTint(name: "Washi", bg: Color(hex: 0xF3EDE1), ink: Color(hex: 0x1E1A15), ring: Color(hex: 0xCDC2AD))),
+    ("shu", AvatarTint(name: "Shu kırmızısı", bg: Color(hex: 0xB4471B), ink: Color(hex: 0xFCF9F2), ring: Color(hex: 0xE9A07E))),
+    ("ai", AvatarTint(name: "Ai çividi", bg: Color(hex: 0x14213A), ink: Color(hex: 0xEEF0F6), ring: Color(hex: 0x3A4C70))),
+    ("matcha", AvatarTint(name: "Matcha", bg: Color(hex: 0x4F6B1E), ink: Color(hex: 0xF8F9F0), ring: Color(hex: 0x7E9450))),
+    ("sumi", AvatarTint(name: "Sumi mürekkebi", bg: Color(hex: 0x1E1A15), ink: Color(hex: 0xF3EDE1), ring: Color(hex: 0x45423D))),
+]
+
+struct AvatarInfo {
+    let id: String
+    let short: String
+    let name: String
+    let sub: String
+}
+
+let landscapeAvatars = [
+    AvatarInfo(id: "fuji", short: "Fuji", name: "Fuji dağı", sub: "富士山 · Yamanashi / Shizuoka"),
+    AvatarInfo(id: "kyoto", short: "Kyoto", name: "Kyoto pagodası", sub: "京都 · Kansai"),
+    AvatarInfo(id: "miyajima", short: "Miyajima", name: "Miyajima", sub: "宮島 · Hiroshima"),
+    AvatarInfo(id: "hokkaido", short: "Furano", name: "Furano", sub: "富良野 · Hokkaido"),
+    AvatarInfo(id: "okinawa", short: "Okinawa", name: "Okinawa kıyısı", sub: "沖縄 · Ryūkyū adaları"),
+    AvatarInfo(id: "tokyo", short: "Tokyo", name: "Tokyo gecesi", sub: "東京 · Kantō"),
+]
+let cultureAvatars = [
+    AvatarInfo(id: "tsuru", short: "Turna", name: "Origami turna", sub: "折鶴 · orizuru"),
+    AvatarInfo(id: "koi", short: "Koi", name: "Koi balığı", sub: "鯉 · koi"),
+    AvatarInfo(id: "daruma", short: "Daruma", name: "Daruma", sub: "だるま · dilek bebeği"),
+    AvatarInfo(id: "chochin", short: "Fener", name: "Chōchin feneri", sub: "提灯 · chōchin"),
+    AvatarInfo(id: "sakura", short: "Sakura", name: "Sakura dalı", sub: "桜 · sakura"),
+    AvatarInfo(id: "seigaiha", short: "Dalga", name: "Seigaiha dalgası", sub: "青海波 · seigaiha"),
+]
+
+func avatarInfo(_ id: String) -> AvatarInfo? { (landscapeAvatars + cultureAvatars).first { $0.id == id } }
+
+struct AvatarView: View {
+    let avatar: AvatarChoice
+    var size: CGFloat = 48
+
+    var body: some View {
+        Group {
+            if avatar.kind == "kanji" {
+                let t = avatarTints.first { $0.0 == avatar.tint }?.1 ?? avatarTints[0].1
+                ZStack {
+                    Circle().fill(t.bg)
+                    Circle().stroke(t.ring, lineWidth: max(1, size * 0.02)).padding(size * 0.07)
+                    Text(avatar.kanji).font(.kanji(size * 0.5)).foregroundStyle(t.ink)
+                }
+            } else {
+                ZStack {
+                    Image("avatar-" + avatar.kind).resizable().scaledToFill()
+                    if avatar.kind == "chochin" {
+                        Text("祭").font(.mincho(size * 0.17)).foregroundStyle(Color(hex: 0xFCF9F2)).offset(y: size * 0.04)
+                    }
+                }
+                .clipShape(Circle())
+            }
+        }
+        .frame(width: size, height: size)
+        .accessibilityElement()
+        .accessibilityLabel(avatar.kind == "kanji" ? "Kanji mührü \(avatar.kanji)" : (avatarInfo(avatar.kind)?.name ?? "Profil resmi"))
     }
 }
 

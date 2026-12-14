@@ -15,6 +15,8 @@ final class PadModel: ObservableObject {
     @Published var complete = false
     private(set) var shapes: [StrokeShape] = []
     weak var canvas: PKCanvasView?
+    /// Kabul edilen çizginin en az kalınlığı (nokta).
+    var minWidth: CGFloat = 20
     private var busy = false
 
     var total: Int { shapes.count }
@@ -58,6 +60,17 @@ final class PadModel: ObservableObject {
         busy = false
     }
 
+    private func thicken(_ stroke: PKStroke) -> PKStroke {
+        let path = stroke.path
+        let target = minWidth
+        let pts = path.map { p -> PKStrokePoint in
+            let w = max(p.size.width, target * 0.7 + p.size.width * 0.3)
+            return PKStrokePoint(location: p.location, timeOffset: p.timeOffset, size: CGSize(width: w, height: w),
+                                 opacity: p.opacity, force: p.force, azimuth: p.azimuth, altitude: p.altitude)
+        }
+        return PKStroke(ink: stroke.ink, path: PKStrokePath(controlPoints: pts, creationDate: path.creationDate), transform: stroke.transform, mask: stroke.mask)
+    }
+
     /// PencilKit yeni bir çizgi eklediğinde: sırası, yönü ve biçimi denetlenir.
     func handle(_ cv: PKCanvasView) {
         guard !busy else { return }
@@ -78,7 +91,8 @@ final class PadModel: ObservableObject {
             accepted += 1
             miss = nil
             hint = false
-            trim()
+            // Hafif basılan kalem çizgisi ince kalmasın: kabul edilen çizgi kalınlaştırılır.
+            setStrokes(Array(strokes.prefix(accepted - 1)) + [thicken(last)])
             if accepted == shapes.count { complete = true }
         } else {
             mistakes += 1
@@ -108,14 +122,24 @@ struct PencilCanvas: UIViewRepresentable {
         cv.isScrollEnabled = false
         cv.overrideUserInterfaceStyle = .light
         cv.delegate = context.coordinator
-        cv.tool = PKInkingTool(.pen, color: ink, width: width)
+        cv.tool = PencilCanvas.tool(ink, width)
         pad.canvas = cv
+        pad.minWidth = width
         return cv
     }
 
     func updateUIView(_ cv: PKCanvasView, context: Context) {
-        cv.tool = PKInkingTool(.pen, color: ink, width: width)
+        cv.tool = PencilCanvas.tool(ink, width)
         pad.canvas = cv
+        pad.minWidth = width
+    }
+
+    /// Kalem genişliği aracın sınırını aşarsa daha geniş çizebilen mürekkebe geçilir.
+    static func tool(_ ink: UIColor, _ width: CGFloat) -> PKInkingTool {
+        for type in [PKInkingTool.InkType.pen, .fountainPen, .monoline] where type.validWidthRange.upperBound >= width {
+            return PKInkingTool(type, color: ink, width: width)
+        }
+        return PKInkingTool(.pen, color: ink, width: PKInkingTool.InkType.pen.validWidthRange.upperBound)
     }
 
     final class Coordinator: NSObject, PKCanvasViewDelegate {
@@ -165,7 +189,7 @@ struct WritingPad: View {
                             Circle().stroke(th.accent.opacity(0.5), lineWidth: 1.5).frame(width: 11 * k, height: 11 * k).position(x: s.x * k, y: s.y * k)
                         }
                     }
-                    PencilCanvas(pad: pad, ink: UIColor(th.ink), width: max(6, side * 0.024))
+                    PencilCanvas(pad: pad, ink: UIColor(th.ink), width: side * [0.034, 0.048, 0.064][min(max(store.s.penSize, 0), 2)])
                         .accessibilityLabel("Yazma alanı. \(shapes.count) çizgiden \(pad.accepted) yazıldı")
                 }
             }

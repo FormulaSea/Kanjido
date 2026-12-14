@@ -260,24 +260,52 @@ struct SessionView: View {
 struct ProfileView: View {
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
+    @State private var picker = false
+    @State private var editingName = false
+    @State private var nameDraft = ""
 
     var body: some View {
         let th = store.theme
         let learned = levels.reduce(0) { $0 + store.learnedIn($1.lv) }
         NavigationStack {
             Form {
-                Section("Profil") {
-                    HStack {
-                        Text("Ad")
-                        TextField("Adın", text: Binding(get: { store.s.name }, set: { v in
-                            let t = String(v.prefix(24))
-                            if !t.trimmingCharacters(in: .whitespaces).isEmpty { store.s.name = t }
-                        }))
-                        .multilineTextAlignment(.trailing)
+                Section {
+                    HStack(spacing: 16) {
+                        Button { picker = true } label: {
+                            AvatarView(avatar: store.s.avatar, size: 84)
+                                .overlay(alignment: .bottomTrailing) {
+                                    Image(systemName: "pencil").font(.system(size: 12, weight: .bold)).foregroundStyle(th.paper)
+                                        .frame(width: 28, height: 28).background(th.ink, in: Circle())
+                                        .overlay(Circle().stroke(th.p.bg, lineWidth: 2))
+                                }
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Profil resmini değiştir")
+                        VStack(alignment: .leading, spacing: 4) {
+                            Button {
+                                nameDraft = store.s.name
+                                editingName = true
+                            } label: {
+                                HStack(spacing: 6) {
+                                    Text(store.s.name).font(.title(24)).lineLimit(1)
+                                    Image(systemName: "pencil").font(.system(size: 14)).foregroundStyle(th.muted)
+                                }
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Adını değiştir: \(store.s.name)")
+                            Text("N\(store.s.level) · \(levelName(store.s.level))").font(.system(size: 14)).foregroundStyle(th.muted)
+                        }
+                        Spacer()
+                        Hanko(days: store.streak)
                     }
-                    LabeledContent("Öğrenilen kanji", value: "\(learned)")
-                    LabeledContent("Destedeki kart", value: "\(store.s.cards.count)")
-                    LabeledContent("Seri", value: "\(store.streak) gün")
+                    .padding(.vertical, 6)
+                    HStack(spacing: 0) {
+                        stat("\(learned)", "öğrenilen kanji", th)
+                        stat("\(store.s.cards.count)", "destedeki kart", th)
+                        stat("\(store.s.writing.count)", "yazılan kanji", th)
+                        stat("\(store.s.days.count)", "çalışılan gün", th)
+                    }
+                    Heatmap(days: store.s.days).padding(.vertical, 4)
                 }
                 Section("Tema") {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 78), spacing: 10)], spacing: 10) {
@@ -300,7 +328,7 @@ struct ProfileView: View {
                     }
                     .padding(.vertical, 4)
                     if !th.p.accents.isEmpty {
-                        HStack(spacing: 12) {
+                        HStack(spacing: 10) {
                             Text("Vurgu")
                             Spacer()
                             ForEach(Array(th.p.accents.enumerated()), id: \.offset) { i, a in
@@ -326,7 +354,23 @@ struct ProfileView: View {
                         ForEach(levels, id: \.lv) { l in Text("N\(l.lv) · \(l.name)").tag(l.lv) }
                     }
                     Toggle("Furigana (ふりがな)", isOn: $store.s.furigana)
+                }
+                Section("Kalem") {
+                    Picker("Kalınlık", selection: $store.s.penSize) {
+                        Text("İnce").tag(0)
+                        Text("Orta").tag(1)
+                        Text("Kalın").tag(2)
+                    }
+                    .pickerStyle(.segmented)
+                }
+                Section("Ses") {
+                    Picker("Okuma hızı", selection: $store.s.speechRate) {
+                        ForEach(0..<Speech.rateNames.count, id: \.self) { i in Text(Speech.rateNames[i]).tag(i) }
+                    }
+                    .pickerStyle(.segmented)
+                    .onChange(of: store.s.speechRate) { _, _ in Speech.say("日本語を勉強します。") }
                     Toggle("Okunuşu otomatik seslendir", isOn: $store.s.autoSpeak)
+                    Button("Dinle: 日本語を勉強します。") { Speech.say("日本語を勉強します。") }
                 }
                 Section("Hakkında") {
                     Text("Kanji listesi ve okunuşlar: KANJIDIC (EDRDG, CC BY-SA 4.0), kanji-data (MIT). JLPT seviyeleri: Jonathan Waller (CC BY). Yazılış sırası: KanjiVG, Ulrich Apel (CC BY-SA 3.0). Yazı tipleri: Klee One, BIZ UDPGothic, Noto Serif JP (SIL OFL 1.1).")
@@ -334,11 +378,183 @@ struct ProfileView: View {
                     LabeledContent("Sürüm", value: (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "")
                 }
             }
+            .onAppear { if Demo.has("-avatars") { picker = true } }
             .navigationTitle("Profil ve ayarlar")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Bitti") { dismiss() } } }
+            .sheet(isPresented: $picker) {
+                AvatarPickerView().environmentObject(store)
+            }
+            .alert("Adın", isPresented: $editingName) {
+                TextField("Adın", text: $nameDraft).textInputAutocapitalization(.words)
+                Button("Vazgeç", role: .cancel) {}
+                Button("Kaydet") {
+                    let t = nameDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !t.isEmpty { store.s.name = String(t.prefix(24)) }
+                }
+            }
         }
         .tint(th.accent)
+    }
+
+    private func stat(_ n: String, _ label: String, _ th: Theme) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(n).font(.title(22))
+            Text(label).font(.system(size: 12)).foregroundStyle(th.muted).lineLimit(1).minimumScaleFactor(0.8)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// Son haftaların çalışma ısı haritası.
+struct Heatmap: View {
+    @EnvironmentObject var store: Store
+    let days: [String: Int]
+    var weeks = 20
+
+    var body: some View {
+        let th = store.theme
+        let cal = Calendar(identifier: .iso8601)
+        let today = cal.startOfDay(for: Date())
+        let weekday = (cal.component(.weekday, from: today) + 5) % 7 // Pazartesi = 0
+        let start = cal.date(byAdding: .day, value: -((weeks - 1) * 7 + weekday), to: today) ?? today
+        VStack(alignment: .leading, spacing: 6) {
+            GeometryReader { geo in
+                let gap: CGFloat = 3
+                let cell = min(16, (geo.size.width - gap * CGFloat(weeks - 1)) / CGFloat(weeks))
+                HStack(spacing: gap) {
+                    ForEach(0..<weeks, id: \.self) { w in
+                        VStack(spacing: gap) {
+                            ForEach(0..<7, id: \.self) { d in
+                                let day = cal.date(byAdding: .day, value: w * 7 + d, to: start) ?? today
+                                let n = days[dayKey(day)] ?? 0
+                                RoundedRectangle(cornerRadius: 3)
+                                    .fill(day > today ? Color.clear : color(n, th))
+                                    .frame(width: cell, height: cell)
+                            }
+                        }
+                    }
+                }
+            }
+            .frame(height: 7 * 16 + 6 * 3)
+            HStack(spacing: 4) {
+                Text("Son \(weeks) hafta").font(.system(size: 12)).foregroundStyle(th.muted)
+                Spacer()
+                Text("Az").font(.system(size: 11)).foregroundStyle(th.muted)
+                ForEach([0, 3, 10, 20, 40], id: \.self) { n in
+                    RoundedRectangle(cornerRadius: 2).fill(color(n, th)).frame(width: 10, height: 10)
+                }
+                Text("Çok").font(.system(size: 11)).foregroundStyle(th.muted)
+            }
+        }
+        .accessibilityElement()
+        .accessibilityLabel("Çalışma takvimi: son \(weeks) haftada \(days.count) gün çalışıldı")
+    }
+
+    private func color(_ n: Int, _ th: Theme) -> Color {
+        if n <= 0 { return th.ink.opacity(0.08) }
+        let f = n >= 30 ? 1.0 : (n >= 15 ? 0.75 : (n >= 5 ? 0.5 : 0.28))
+        return th.accent.opacity(0.2 + 0.8 * f)
+    }
+}
+
+/// Profil resmi seçici: manzaralar, kültür ögeleri, sevilen kanji mührü.
+struct AvatarPickerView: View {
+    @EnvironmentObject var store: Store
+    @Environment(\.dismiss) private var dismiss
+    @State private var a = AvatarChoice()
+    private static let fav = ["道", "心", "夢", "空", "花", "山", "月", "火", "水", "力", "愛", "風"]
+
+    var body: some View {
+        let th = store.theme
+        let learned = store.s.cards.keys.sorted().filter { !Self.fav.contains($0) }.prefix(24)
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    VStack(spacing: 8) {
+                        AvatarView(avatar: a, size: 124)
+                        Text(a.kind == "kanji" ? "「\(a.kanji)」" : (avatarInfo(a.kind)?.sub ?? ""))
+                            .font(.kana(14)).foregroundStyle(th.muted)
+                    }
+                    .frame(maxWidth: .infinity)
+                    Kicker(text: "Manzaralar", jp: "風景")
+                    grid(landscapeAvatars, th)
+                    Kicker(text: "Kültür", jp: "文化")
+                    grid(cultureAvatars, th)
+                    Kicker(text: "Sevdiğin kanji", jp: "好きな字")
+                    FlowLayout(spacing: 8, lineSpacing: 8) {
+                        ForEach(Self.fav + Array(learned), id: \.self) { c in
+                            let sel = a.kind == "kanji" && a.kanji == c
+                            Button {
+                                a.kind = "kanji"
+                                a.kanji = c
+                            } label: {
+                                Text(c).font(.kanji(26)).foregroundStyle(th.ink)
+                                    .frame(width: 52, height: 52)
+                                    .background(th.paper, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(sel ? th.accent : th.line, lineWidth: sel ? 2.5 : 1))
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(sel ? .isSelected : [])
+                        }
+                    }
+                    Text("Mühür rengi").font(.system(size: 13, weight: .medium)).foregroundStyle(th.muted)
+                    HStack(spacing: 12) {
+                        ForEach(avatarTints, id: \.0) { item in
+                            let sel = a.tint == item.0
+                            Button {
+                                a.tint = item.0
+                                a.kind = "kanji"
+                            } label: {
+                                Circle().fill(item.1.bg).overlay(Circle().stroke(item.1.ring, lineWidth: 1))
+                                    .frame(width: 34, height: 34).padding(4)
+                                    .overlay(Circle().stroke(sel ? th.ink : Color.clear, lineWidth: 2))
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(item.1.name)
+                            .accessibilityAddTraits(sel ? .isSelected : [])
+                        }
+                    }
+                }
+                .padding(24)
+                .frame(maxWidth: 640)
+                .frame(maxWidth: .infinity)
+            }
+            .background(th.p.bg)
+            .navigationTitle("Profil resmi")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Vazgeç") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Kaydet") {
+                        store.s.avatar = a
+                        dismiss()
+                    }
+                }
+            }
+            .onAppear { a = store.s.avatar }
+        }
+        .foregroundStyle(th.ink)
+        .tint(th.accent)
+    }
+
+    private func grid(_ items: [AvatarInfo], _ th: Theme) -> some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 92), spacing: 12)], spacing: 14) {
+            ForEach(items, id: \.id) { info in
+                let sel = a.kind == info.id
+                Button { a.kind = info.id } label: {
+                    VStack(spacing: 5) {
+                        AvatarView(avatar: AvatarChoice(kind: info.id, kanji: a.kanji, tint: a.tint), size: 70)
+                            .padding(3)
+                            .overlay(Circle().stroke(sel ? th.accent : Color.clear, lineWidth: 2.5))
+                        Text(info.short).font(.system(size: 12, weight: sel ? .semibold : .regular)).foregroundStyle(sel ? th.ink : th.muted)
+                    }
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(info.name)
+                .accessibilityAddTraits(sel ? .isSelected : [])
+            }
+        }
     }
 }
 
