@@ -1,4 +1,4 @@
-name: Flutter APK
+name: Flutter APK + IPA
 
 on:
   push:
@@ -103,3 +103,82 @@ jobs:
           name: kanjido-apk
           path: build/app/outputs/flutter-apk/*.apk
           if-no-files-found: ignore
+
+  ipa:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: iOS klasörünü oluştur
+        run: |
+          flutter create --platforms=ios --org com.formulasea --project-name kanjido .
+          rm -f test/widget_test.dart
+          pip install --quiet pillow
+          python3 tool/patch_ios.py .
+
+      - name: IPA (imzasız, SideStore imzalar)
+        run: |
+          flutter build ios --release --no-codesign \
+            --build-name=1.0.${{ github.run_number }} \
+            --build-number=${{ github.run_number }} \
+            --dart-define=BUILD_NUMBER=${{ github.run_number }}
+          mkdir -p Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/
+          IPA=Kanjido-ios-1.0.${{ github.run_number }}.ipa
+          zip -qry "$IPA" Payload
+          ls -lh "$IPA"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kanjido-ipa
+          path: Kanjido-ios-*.ipa
+
+      - name: Açık repoya yayınla + SideStore kaynağını güncelle
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then echo "RELEASES_TOKEN yok: IPA yayınlanmadı."; exit 0; fi
+          REPO=FormulaSea/FormulaSea-Releases-Repo
+          N=${{ github.run_number }}
+          IPA=$(ls Kanjido-ios-*.ipa)
+          SIZE=$(stat -f%z "$IPA")
+          git log -1 --pretty=%B | sed '/^$/d;/Co-Authored-By/d' > notes.txt
+          if ! gh api "repos/$REPO/commits?per_page=1" >/dev/null 2>&1; then
+            python3 -c "import base64;print(base64.b64encode(b'# FormulaSea surumleri\n').decode())" > readme.b64
+            gh api -X PUT "repos/$REPO/contents/README.md" -f message="README" -f content="$(cat readme.b64)"
+          fi
+          gh release create "ios-kanjido-$N" "$IPA" --repo "$REPO" \
+            --title "Kanjidō iOS · yapı $N" --notes-file notes.txt
+          URL="https://github.com/$REPO/releases/download/ios-kanjido-$N/$IPA"
+
+          # Simge (bir kez)
+          ICON=https://raw.githubusercontent.com/$REPO/main/kanjido-icon.png
+          if ! gh api "repos/$REPO/contents/kanjido-icon.png" >/dev/null 2>&1; then
+            python3 -c "import base64;print(base64.b64encode(open('tool/icon.png','rb').read()).decode())" > icon.b64
+            gh api -X PUT "repos/$REPO/contents/kanjido-icon.png" -f message="Kanjidō simgesi" -f content="$(cat icon.b64)"
+          fi
+
+          # Kaynak JSON
+          SHA=$(gh api "repos/$REPO/contents/sidestore.json" --jq .sha 2>/dev/null || true)
+          if [ -n "$SHA" ]; then
+            gh api "repos/$REPO/contents/sidestore.json" --jq .content | python3 -c "import base64,sys;sys.stdout.write(base64.b64decode(sys.stdin.read()).decode())" > old.json
+          else
+            echo '{}' > old.json
+          fi
+          python3 tool/make_source.py old.json sidestore.json --build "$N" --url "$URL" --size "$SIZE" --notes notes.txt --icon "$ICON"
+          python3 -c "import base64;print(base64.b64encode(open('sidestore.json','rb').read()).decode())" > src.b64
+          if [ -n "$SHA" ]; then
+            gh api -X PUT "repos/$REPO/contents/sidestore.json" -f message="Kanjidō iOS $N" -f content="$(cat src.b64)" -f sha="$SHA"
+          else
+            gh api -X PUT "repos/$REPO/contents/sidestore.json" -f message="Kanjidō iOS $N" -f content="$(cat src.b64)"
+          fi
+          echo "SideStore kaynağı: https://raw.githubusercontent.com/$REPO/main/sidestore.json"

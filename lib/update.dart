@@ -27,8 +27,11 @@ class Updater {
 
   static int _num(String tag) => int.tryParse(RegExp(r'(\d+)$').firstMatch(tag)?.group(1) ?? '') ?? 0;
 
-  static Future<UpdateInfo?> check({bool force = false}) async {
-    if (build == 0 && !force) return null;
+  /// Yalnızca Android: iOS'ta güncellemeleri SideStore kaynağı bildirir.
+  static bool get supported => Platform.isAndroid && build > 0;
+
+  static Future<UpdateInfo?> check() async {
+    if (!supported) return null;
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 8);
     try {
       final req = await client.getUrl(Uri.parse('https://api.github.com/repos/$repo/releases?per_page=30'));

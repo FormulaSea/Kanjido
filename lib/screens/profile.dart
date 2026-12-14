@@ -204,7 +204,8 @@ class ProfileScreen extends StatelessWidget {
         const SizedBox(height: 10),
         Row(children: [
           Expanded(child: Text('Kanjidō 漢字道 · yapı ${Updater.build} · ${Db.kanji.length} kanji', style: S.mono(t.p.sl, size: 11))),
-          Btn('Güncellemeleri denetle', kind: BtnKind.link, onTap: () async {
+          if (Updater.supported)
+            Btn('Güncellemeleri denetle', kind: BtnKind.link, onTap: () async {
             final info = await Updater.check();
             if (!context.mounted) return;
             if (info != null) {
