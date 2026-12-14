@@ -18,14 +18,16 @@ concurrency:
 
 jobs:
   ipa:
-    runs-on: macos-26
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
 
       - name: Xcode
         run: |
-          XC=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
-          if [ -n "$XC" ]; then sudo xcode-select -s "$XC"; fi
+          ls -d /Applications/Xcode*.app
+          XC=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | grep -vi beta | sort -V | tail -1)
+          if [ -z "$XC" ]; then echo "Xcode 26 yok"; exit 1; fi
+          sudo xcode-select -s "$XC"
           xcodebuild -version
 
       - name: Proje
@@ -84,7 +86,7 @@ jobs:
   # Simülatörde açılış ve ekran görüntüsü denetimi: yalnızca commit mesajında [screens] varsa.
   screens:
     if: contains(github.event.head_commit.message, '[screens]')
-    runs-on: macos-26
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
       - name: Derle (simülatör, yatay)
