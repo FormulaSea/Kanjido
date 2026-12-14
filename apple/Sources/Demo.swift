@@ -1,0 +1,28 @@
+import Foundation
+
+/// Ekran görüntüsü testleri için başlatma argümanları (yalnızca CI simülatöründe kullanılır).
+enum Demo {
+    static let args = ProcessInfo.processInfo.arguments
+    static var on: Bool { args.contains("-demo") }
+    static func has(_ flag: String) -> Bool { args.contains(flag) }
+    static func value(_ flag: String) -> String? {
+        guard let i = args.firstIndex(of: flag), i + 1 < args.count else { return nil }
+        return args[i + 1]
+    }
+
+    /// Birkaç kanjisi öğrenilmiş örnek durum.
+    static func seed() -> Saved {
+        var s = Saved()
+        s.name = "Kerem"
+        s.themeId = value("-theme") ?? "ivory"
+        let now = Date()
+        let first = Planner.nextNew([], 5, 9)
+        for (i, c) in first.enumerated() {
+            var card = SrsCard(due: now)
+            if i < 5 { card = Fsrs.next(card, .good, now.addingTimeInterval(-86400 * 3)) ; card.due = now.addingTimeInterval(-60) }
+            s.cards[c] = card
+        }
+        for d in 0..<7 { s.days[dayKey(now.addingTimeInterval(-86400 * Double(d)))] = 12 }
+        return s
+    }
+}

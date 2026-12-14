@@ -23,12 +23,15 @@ struct KanjidoApp: App {
 struct RootView: View {
     @EnvironmentObject var store: Store
     @EnvironmentObject var nav: Nav
-    @Environment(\.horizontalSizeClass) private var hSize
-
     var body: some View {
+        GeometryReader { geo in
+            layout(wide: geo.size.width >= 1000)
+        }
+    }
+
+    private func layout(wide: Bool) -> some View {
         let th = store.theme
-        let wide = hSize == .regular
-        ZStack {
+        return ZStack {
             th.p.bg.ignoresSafeArea()
             Scenery(p: th.p, accent: th.accent, showPath: nav.tab == .today && store.onboarded,
                     progress: progress, level: store.s.level)
@@ -221,12 +224,10 @@ struct Screen<Content: View>: View {
                     Spacer()
                     HStack(spacing: 10) {
                         Hanko(days: store.streak)
-                        if hSize != .regular {
-                            Button { nav.showProfile = true } label: {
-                                Image(systemName: "person.crop.circle").font(.system(size: 22)).foregroundStyle(th.ink).frame(width: 44, height: 44)
-                            }
-                            .accessibilityLabel("Profil ve ayarlar")
+                        Button { nav.showProfile = true } label: {
+                            Image(systemName: "person.crop.circle").font(.system(size: 22)).foregroundStyle(th.ink).frame(width: 44, height: 44)
                         }
+                        .accessibilityLabel("Profil ve ayarlar")
                     }
                     .padding(.horizontal, 12).frame(height: 52)
                     .glassCapsule()

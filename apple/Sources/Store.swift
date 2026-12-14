@@ -50,8 +50,13 @@ final class Store: ObservableObject {
         didSet { save() }
     }
 
+    private let ephemeral: Bool
+
     init() {
-        if let data = UserDefaults.standard.data(forKey: Store.key), let v = try? JSONDecoder().decode(Saved.self, from: data) {
+        ephemeral = Demo.on
+        if Demo.on {
+            s = Demo.seed()
+        } else if let data = UserDefaults.standard.data(forKey: Store.key), let v = try? JSONDecoder().decode(Saved.self, from: data) {
             s = v
         } else {
             s = Saved()
@@ -59,6 +64,7 @@ final class Store: ObservableObject {
     }
 
     private func save() {
+        if ephemeral { return }
         if let data = try? JSONEncoder().encode(s) { UserDefaults.standard.set(data, forKey: Store.key) }
     }
 
@@ -245,4 +251,17 @@ final class Nav: ObservableObject {
     @Published var showSession = false
     @Published var showProfile = false
     @Published var writeChars: [String]? = nil
+
+    init() {
+        guard Demo.on else { return }
+        switch Demo.value("-tab") {
+        case "levels": tab = .levels
+        case "review": tab = .review
+        case "write": tab = .write
+        default: tab = .today
+        }
+        if let c = Demo.value("-detail") { detail = CharID(id: c) }
+        showSession = Demo.has("-session")
+        showProfile = Demo.has("-profile")
+    }
 }

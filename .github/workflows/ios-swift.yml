@@ -80,3 +80,59 @@ jobs:
           else
             gh api -X PUT "repos/$REPO/contents/sidestore.json" -f message="Kanjidō iOS $N" -f content="$(cat src.b64)" > /dev/null
           fi
+
+  # Simülatörde açılış ve ekran görüntüsü denetimi: yalnızca commit mesajında [screens] varsa.
+  screens:
+    if: contains(github.event.head_commit.message, '[screens]')
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Derle (simülatör, yatay)
+        working-directory: apple
+        run: |
+          XC=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          if [ -n "$XC" ]; then sudo xcode-select -s "$XC"; fi
+          cp ../assets/data/*.json Resources/
+          cp ../assets/fonts/KleeOne-*.ttf ../assets/fonts/BIZUDPGothic-*.ttf ../assets/fonts/NotoSerifJP-*.ttf Resources/
+          brew list xcodegen >/dev/null 2>&1 || HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen
+          xcodegen generate
+          UDID=$(xcrun simctl list devices available -j | python3 -c "
+          import json,sys
+          d=json.load(sys.stdin)['devices']
+          c=[(k,x) for k,v in d.items() if 'iOS' in k for x in v if 'iPad' in x['name']]
+          c.sort(key=lambda t:(t[0], 'Pro 11' in t[1]['name'] or 'Pro (11' in t[1]['name']))
+          print(c[-1][1]['udid']); sys.stderr.write(c[-1][0]+' '+c[-1][1]['name']+'\n')")
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          set -o pipefail
+          xcodebuild -project Kanjido.xcodeproj -scheme Kanjido -configuration Debug \
+            -sdk iphonesimulator -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath build \
+            -quiet build 2>&1 | tail -n 100
+      - name: Ekran görüntüleri
+        working-directory: apple
+        run: |
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/Kanjido.app
+          shot() {
+            name=$1; shift
+            xcrun simctl terminate "$UDID" com.formulasea.kanjido 2>/dev/null || true
+            xcrun simctl launch "$UDID" com.formulasea.kanjido "$@" > /dev/null
+            sleep 6
+            if ! xcrun simctl spawn "$UDID" launchctl list | grep -q com.formulasea.kanjido; then echo "CRASH $name"; fi
+            xcrun simctl io "$UDID" screenshot "$name.png" > /dev/null 2>&1
+            sips -Z 1000 -s format jpeg -s formatOptions 55 "$name.png" --out "$name.jpg" > /dev/null
+            echo "SHOT-BEGIN $name"
+            base64 -i "$name.jpg" | fold -w 4000
+            echo "SHOT-END $name"
+          }
+          shot welcome
+          shot today -demo
+          shot write -demo -tab write
+          shot levels -demo -tab levels
+          shot quiz -demo -tab levels -quiz
+          shot review -demo -tab review
+          shot session -demo -session
+          shot detail -demo -detail 日
+          shot night -demo -theme night
+          shot aizome-write -demo -tab write -theme aizome
+          shot profile -demo -profile

@@ -14,8 +14,14 @@ struct TodayView: View {
 
     var body: some View {
         let greeting = store.s.days.isEmpty ? "Hoş geldin, \(store.s.name)" : "Tekrar hoş geldin, \(store.s.name)"
+        GeometryReader { geo in
+            page(greeting, twoColumns: geo.size.width >= 860)
+        }
+    }
+
+    private func page(_ greeting: String, twoColumns: Bool) -> some View {
         Screen(title: greeting, subtitle: todayString(), maxWidth: 980) {
-            if hSize == .regular {
+            if twoColumns {
                 HStack(alignment: .top, spacing: 18) {
                     VStack(spacing: 16) {
                         lessonCard
@@ -195,6 +201,7 @@ struct LevelsView: View {
             .padding(20)
             .glassCard(30)
         }
+        .onAppear { if Demo.has("-quiz") { quizLevel = CharID(id: "5") } }
         .sheet(item: $quizLevel) { item in
             QuizSheet(level: Int(item.id) ?? 5).environmentObject(store).environmentObject(nav)
         }

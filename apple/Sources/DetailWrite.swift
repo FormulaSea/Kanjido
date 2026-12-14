@@ -149,9 +149,9 @@ struct WriteView: View {
 
     var body: some View {
         let th = store.theme
-        Group {
+        GeometryReader { geo in
             if let item = current, let k = Db.get(item.c) {
-                if hSize == .regular {
+                if geo.size.width >= 900 {
                     wide(item, k, th)
                 } else {
                     narrow(item, k, th)
@@ -340,6 +340,7 @@ struct WriteView: View {
             .padding(.horizontal, 20)
             toolbar(th).padding(.bottom, 18)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private func narrow(_ item: WriteItem, _ k: Kanji, _ th: Theme) -> some View {
@@ -348,10 +349,15 @@ struct WriteView: View {
                 modeBar(th)
                 info(item, k, th)
                 WritingPad(pad: pad, char: item.c, mode: mode, playKey: play)
-                toolbar(th)
+                    .frame(maxWidth: 560)
+                ViewThatFits(in: .horizontal) {
+                    toolbar(th)
+                    toolbar(th).scaleEffect(0.82)
+                }
                 if queue.count > 1 { rail(th, vertical: false) }
             }
             .padding(16)
+            .frame(maxWidth: .infinity)
         }
         .scrollIndicators(.hidden)
     }
