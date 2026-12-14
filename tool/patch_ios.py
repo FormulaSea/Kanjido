@@ -1,6 +1,6 @@
 """CI: `flutter create --platforms=ios` ile üretilen ios/ klasörünü Kanjidō için ayarlar.
 
-- Görünen ad: Kanjidō
+- Görünen ad: Kanjido (ASCII; Apple uygulama kimliği adında ō kabul etmiyor)
 - Uygulama simgesi (iOS saydamlık kabul etmez: koyu zemine oturtulur)
 """
 import json
@@ -14,8 +14,9 @@ root = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else ".")
 plist_path = root / "ios/Runner/Info.plist"
 with plist_path.open("rb") as f:
     plist = plistlib.load(f)
-plist["CFBundleDisplayName"] = "Kanjidō"
-plist["CFBundleName"] = "Kanjidō"
+# SideStore, Apple'da uygulama kimliğini bu adla oluşturur; Apple yalnızca ASCII kabul eder ("ō" reddedilir).
+plist["CFBundleDisplayName"] = "Kanjido"
+plist["CFBundleName"] = "Kanjido"
 plist["ITSAppUsesNonExemptEncryption"] = False
 with plist_path.open("wb") as f:
     plistlib.dump(plist, f)

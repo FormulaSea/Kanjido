@@ -38,7 +38,7 @@ if app is None:
     app = {"bundleIdentifier": BUNDLE, "versions": []}
     src["apps"].append(app)
 app.update({
-    "name": "Kanjidō",
+    "name": "Kanjido",
     "developerName": "FormulaSea",
     "subtitle": "JLPT N5'ten N1'e kanji: yazılış sırası, okunuş, örnek cümle",
     "localizedDescription": (
