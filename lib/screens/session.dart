@@ -139,6 +139,7 @@ class _SessionScreenState extends State<SessionScreen> {
     final step = _s.step;
     return Glass(
       stadium: true,
+      blur: true,
       padding: const EdgeInsets.all(6),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,

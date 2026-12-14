@@ -5,9 +5,13 @@ import 'package:flutter/material.dart';
 import '../state.dart';
 import '../theme.dart';
 
-/// Cam yüzey: arkasını bulanıklaştırır, üstte ince parlak kenar (iOS Liquid Glass karşılığı).
+/// Cam yüzey, üstte ince parlak kenar (iOS Liquid Glass karşılığı).
+/// [blur] yalnızca sabit duran parçalarda (sekme çubuğu, kenar menüsü) açılır:
+/// kaydırılan içerikte arka planı her karede yeniden bulanıklaştırmak titreme yapar,
+/// orada buzlu, daha az saydam bir dolgu kullanılır.
 class Glass extends StatelessWidget {
-  const Glass({super.key, required this.child, this.radius = 30, this.padding, this.tint, this.stadium = false, this.shadow = true});
+  const Glass({super.key, required this.child, this.radius = 30, this.padding, this.tint, this.stadium = false, this.shadow = true, this.blur = false});
+  final bool blur;
   final Widget child;
   final double radius;
   final EdgeInsetsGeometry? padding;
@@ -20,7 +24,7 @@ class Glass extends StatelessWidget {
     final t = AppScope.of(context).t;
     final dark = t.p.dark;
     final r = stadium ? BorderRadius.circular(999) : BorderRadius.circular(radius);
-    final fill = tint ?? (dark ? const Color(0x6622242C) : const Color(0x80FFFFFF));
+    final fill = tint ?? (blur ? (dark ? const Color(0x6622242C) : const Color(0x80FFFFFF)) : (dark ? const Color(0xC0202229) : const Color(0xC8FFFFFF)));
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: r,
@@ -28,12 +32,14 @@ class Glass extends StatelessWidget {
       ),
       child: ClipRRect(
         borderRadius: r,
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
-          child: DecoratedBox(
+        child: _maybeBlur(
+          blur,
+          // Not: BoxDecoration'da gradyan rengi örter; dolgu ayrı katmanda.
+          DecoratedBox(
+            decoration: BoxDecoration(borderRadius: r, color: fill),
+            child: DecoratedBox(
             decoration: BoxDecoration(
               borderRadius: r,
-              color: fill,
               gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
@@ -49,10 +55,14 @@ class Glass extends StatelessWidget {
             ),
             child: padding == null ? child : Padding(padding: padding!, child: child),
           ),
+          ),
         ),
       ),
     );
   }
+
+  static Widget _maybeBlur(bool on, Widget child) =>
+      on ? BackdropFilter(filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22), child: child) : child;
 }
 
 /// Dokunma alanının tamamı etkin olan sade düğme.

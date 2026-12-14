@@ -133,6 +133,7 @@ class Sidebar extends StatelessWidget {
       width: 240,
       child: Glass(
         radius: 32,
+        blur: true,
         padding: const EdgeInsets.fromLTRB(12, 18, 12, 18),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Padding(
@@ -201,6 +202,7 @@ class TabBarGlass extends StatelessWidget {
     final t = AppScope.of(context).t;
     return Glass(
       stadium: true,
+      blur: true,
       padding: const EdgeInsets.all(6),
       child: Row(children: [
         for (final tab in AppTab.values)
