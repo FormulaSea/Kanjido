@@ -173,7 +173,7 @@ enum Backdrops {
         var tips: [CGPoint] = []
         func branch(_ from: CGPoint, _ angle: Double, _ len: CGFloat, _ width: CGFloat, _ depth: Int) {
             let a = angle * .pi / 180
-            let to = CGPoint(x: from.x + cos(a) * len, y: from.y + sin(a) * len)
+            let to = CGPoint(x: from.x + CGFloat(cos(a)) * len, y: from.y + CGFloat(sin(a)) * len)
             var b = Path()
             b.move(to: from)
             b.addQuadCurve(to: to, control: CGPoint(x: (from.x + to.x) / 2 + rng.range(-30, 30), y: (from.y + to.y) / 2 + rng.range(-30, 30)))
@@ -191,7 +191,7 @@ enum Backdrops {
         func blossom(_ c: CGPoint, _ r: CGFloat) {
             for k in 0..<5 {
                 let a = Double(k) * 72 * .pi / 180
-                let pc = CGPoint(x: c.x + cos(a) * r * 0.55, y: c.y + sin(a) * r * 0.55)
+                let pc = CGPoint(x: c.x + CGFloat(cos(a)) * r * 0.55, y: c.y + CGFloat(sin(a)) * r * 0.55)
                 ctx.fill(Path(ellipseIn: CGRect(x: pc.x - r * 0.5, y: pc.y - r * 0.5, width: r, height: r)), with: .color(sakuraPink.opacity(0.95)))
             }
             ctx.fill(Path(ellipseIn: CGRect(x: c.x - r * 0.25, y: c.y - r * 0.25, width: r * 0.5, height: r * 0.5)), with: .color(sakuraDeep))
