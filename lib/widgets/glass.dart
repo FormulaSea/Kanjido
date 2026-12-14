@@ -1,17 +1,19 @@
-import 'dart:ui';
+import 'dart:ui' as ui;
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 import '../state.dart';
 import '../theme.dart';
 
 /// Cam yüzey, üstte ince parlak kenar (iOS Liquid Glass karşılığı), arkası bulanık.
 ///
-/// Kaydırılan kartlar [BackdropFilter.grouped] kullanır: sayfadaki bütün kartlar arka planın
-/// tek bir kopyasını paylaşır, böylece her kart her karede ayrı ayrı okuma yapmaz (titreme ve
-/// takılmanın kaynağı buydu). Sabit duran parçalar ([floating]: sekme çubuğu, kenar menüsü,
-/// ders adımı) kendi bulanıklığını yapar ki altından geçen kartları da bulanık göstersin.
-/// Camın içindeki cam bulanıklaştırmaz, yalnızca dolgu çizer.
+/// Kaydırılan kartlar canlı BackdropFilter kullanmaz (Android'de kaydırırken bozuluyordu).
+/// Bunun yerine [GlassBackdrop] arka planın bulanık bir resmini bir kez hazırlar; her kart bu
+/// resmin kendi altına düşen parçasını çizer ve kaydırıldıkça yeniden çizer. Sabit duran
+/// parçalar ([floating]: sekme çubuğu, kenar menüsü) gerçek bulanıklık kullanır ki altından
+/// geçen kartlar da görünsün. Camın içindeki cam bulanıklaştırmaz, yalnızca dolgu çizer.
 class Glass extends StatelessWidget {
   const Glass({super.key, required this.child, this.radius = 30, this.padding, this.tint, this.stadium = false, this.shadow = true, this.floating = false, this.blur = true});
   final bool floating, blur;
@@ -30,8 +32,8 @@ class Glass extends StatelessWidget {
     final dark = t.p.dark;
     final r = stadium ? BorderRadius.circular(999) : BorderRadius.circular(radius);
     final nested = context.dependOnInheritedWidgetOfExactType<_InGlass>() != null;
-    final grouped = !floating && BackdropGroup.of(context) != null;
-    final blurs = blur && !nested && (floating || grouped);
+    final scope = floating ? null : _BackdropScope.of(context);
+    final blurs = blur && !nested && (floating || scope != null);
     final fill = tint ??
         (blurs
             ? (dark ? const Color(0x7A202229) : const Color(0x8CFFFFFF))
@@ -63,7 +65,9 @@ class Glass extends StatelessWidget {
     if (blurs) {
       surface = ClipRRect(
         borderRadius: r,
-        child: grouped ? BackdropFilter.grouped(filter: _filter, child: surface) : BackdropFilter(filter: _filter, child: surface),
+        child: floating
+            ? BackdropFilter(filter: _filter, child: surface)
+            : Stack(children: [Positioned.fill(child: _BackdropSlice(scope: scope!)), surface]),
       );
     }
     return DecoratedBox(
@@ -76,18 +80,180 @@ class Glass extends StatelessWidget {
   }
 }
 
-/// Bir sayfanın kartlarının paylaştığı bulanık arka plan grubu (anahtarı sabit kalır).
-class GlassGroup extends StatefulWidget {
-  const GlassGroup({super.key, required this.child});
+/// Arka planı ([background]) çizer, bulanık kopyasını hazırlar ve içindeki kartlara verir.
+/// [signature] değişince (tema, manzara, saydamlık) ya da boyut değişince kopya yenilenir.
+class GlassBackdrop extends StatefulWidget {
+  const GlassBackdrop({super.key, required this.background, required this.signature, required this.child});
+  final Widget background;
+  final Object signature;
   final Widget child;
   @override
-  State<GlassGroup> createState() => _GlassGroupState();
+  State<GlassBackdrop> createState() => GlassBackdropState();
 }
 
-class _GlassGroupState extends State<GlassGroup> {
-  final _key = BackdropKey();
+class GlassBackdropState extends State<GlassBackdrop> {
+  final _boundary = GlobalKey();
+  final _stack = GlobalKey();
+  final image = ValueNotifier<ui.Image?>(null);
+  double scale = 1;
+  Object? _sig;
+  Size? _size;
+  bool _busy = false, _again = false;
+
+  RenderBox? get stackBox => _stack.currentContext?.findRenderObject() as RenderBox?;
+
   @override
-  Widget build(BuildContext context) => BackdropGroup(backdropKey: _key, child: widget.child);
+  void dispose() {
+    image.value?.dispose();
+    image.dispose();
+    super.dispose();
+  }
+
+  void _schedule() => WidgetsBinding.instance.addPostFrameCallback((_) => _capture());
+
+  Future<void> _capture() async {
+    if (!mounted) return;
+    final b = _boundary.currentContext?.findRenderObject() as RenderRepaintBoundary?;
+    if (b == null || !b.hasSize || b.size.isEmpty) return;
+    if (_sig == widget.signature && _size == b.size) return;
+    if (_busy) {
+      _again = true;
+      return;
+    }
+    _busy = true;
+    final sig = widget.signature, size = b.size;
+    try {
+      const k = 0.3; // küçük kopya yeter: zaten bulanıklaşacak
+      final small = await b.toImage(pixelRatio: k);
+      final rec = ui.PictureRecorder();
+      Canvas(rec).drawImage(small, Offset.zero, Paint()..imageFilter = ImageFilter.blur(sigmaX: 24 * k, sigmaY: 24 * k, tileMode: TileMode.mirror));
+      final blurred = await rec.endRecording().toImage(small.width, small.height);
+      small.dispose();
+      if (!mounted) {
+        blurred.dispose();
+        return;
+      }
+      final old = image.value;
+      scale = blurred.width / size.width;
+      _sig = sig;
+      _size = size;
+      image.value = blurred;
+      old?.dispose();
+    } catch (_) {
+      // Kopya alınamazsa kartlar yalnızca dolgu ile çizilir.
+    } finally {
+      _busy = false;
+      if (_again) {
+        _again = false;
+        _schedule();
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    _schedule();
+    return Stack(key: _stack, children: [
+      Positioned.fill(child: RepaintBoundary(key: _boundary, child: widget.background)),
+      Positioned.fill(child: _BackdropScope(state: this, child: widget.child)),
+    ]);
+  }
+}
+
+class _BackdropScope extends InheritedWidget {
+  const _BackdropScope({required this.state, required super.child});
+  final GlassBackdropState state;
+  static GlassBackdropState? of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<_BackdropScope>()?.state;
+  @override
+  bool updateShouldNotify(_BackdropScope oldWidget) => oldWidget.state != state;
+}
+
+/// Kartın altına düşen bulanık arka plan parçası; kaydırıldıkça yeniden çizilir.
+class _BackdropSlice extends LeafRenderObjectWidget {
+  const _BackdropSlice({required this.scope});
+  final GlassBackdropState scope;
+
+  static List<ScrollPosition> _positions(BuildContext context) {
+    final out = <ScrollPosition>[];
+    var s = Scrollable.maybeOf(context);
+    while (s != null) {
+      out.add(s.position);
+      s = Scrollable.maybeOf(s.context);
+    }
+    return out;
+  }
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderBackdropSlice(scope, _positions(context));
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderBackdropSlice renderObject) => renderObject.update(scope, _positions(context));
+}
+
+class _RenderBackdropSlice extends RenderBox {
+  _RenderBackdropSlice(this._scope, this._positions);
+  GlassBackdropState _scope;
+  List<ScrollPosition> _positions;
+
+  void update(GlassBackdropState scope, List<ScrollPosition> positions) {
+    if (attached) _unlisten();
+    _scope = scope;
+    _positions = positions;
+    if (attached) _listen();
+    markNeedsPaint();
+  }
+
+  void _listen() {
+    _scope.image.addListener(markNeedsPaint);
+    for (final p in _positions) {
+      p.addListener(markNeedsPaint);
+    }
+  }
+
+  void _unlisten() {
+    _scope.image.removeListener(markNeedsPaint);
+    for (final p in _positions) {
+      p.removeListener(markNeedsPaint);
+    }
+  }
+
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    _listen();
+  }
+
+  @override
+  void detach() {
+    _unlisten();
+    super.detach();
+  }
+
+  @override
+  bool get sizedByParent => true;
+
+  @override
+  Size computeDryLayout(BoxConstraints constraints) => constraints.biggest;
+
+  bool _under(RenderObject ancestor) {
+    RenderObject? o = parent;
+    while (o != null) {
+      if (identical(o, ancestor)) return true;
+      o = o.parent;
+    }
+    return false;
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    final img = _scope.image.value;
+    final box = _scope.stackBox;
+    if (img == null || box == null || !box.attached || !_under(box)) return;
+    final o = localToGlobal(Offset.zero, ancestor: box);
+    final k = _scope.scale;
+    final src = Rect.fromLTWH(o.dx * k, o.dy * k, size.width * k, size.height * k);
+    context.canvas.drawImageRect(img, src, offset & size, Paint()..filterQuality = FilterQuality.medium);
+  }
 }
 
 class _InGlass extends InheritedWidget {

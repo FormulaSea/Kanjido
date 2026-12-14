@@ -9,7 +9,7 @@ import 'glass.dart';
 bool isWide(BuildContext context) => MediaQuery.sizeOf(context).width >= 1000;
 
 PageRoute<T> route<T>(Widget page, {bool fullscreen = false}) =>
-    MaterialPageRoute<T>(builder: (_) => GlassGroup(child: page), fullscreenDialog: fullscreen);
+    MaterialPageRoute<T>(builder: (_) => page, fullscreenDialog: fullscreen);
 
 /// 道 logosu, köşesinde vurgu rengi kıvrımı.
 class LogoMark extends StatelessWidget {

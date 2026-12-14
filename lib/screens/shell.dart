@@ -53,15 +53,17 @@ class RootView extends StatelessWidget {
         final onToday = tab == AppTab.today || !app.onboarded;
         return Scaffold(
           backgroundColor: t.p.bg,
-          body: Stack(children: [
-            Positioned.fill(
+          body: GlassBackdrop(
+            signature: Object.hash(t.p, app.background, onToday, tab == AppTab.today && app.onboarded, progress, app.level),
+            background: ColoredBox(
+              color: t.p.bg,
               child: Opacity(
                 opacity: onToday ? 1 : 0.55,
                 child: Scenery(t: t, style: app.background, showPath: tab == AppTab.today && app.onboarded, progress: progress, level: app.level),
               ),
             ),
-            Positioned.fill(child: GlassGroup(child: app.onboarded ? const Shell() : const WelcomeScreen())),
-          ]),
+            child: app.onboarded ? const Shell() : const WelcomeScreen(),
+          ),
         );
       },
     );

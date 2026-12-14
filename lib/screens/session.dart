@@ -99,9 +99,10 @@ class _SessionScreenState extends State<SessionScreen> {
     final wide = MediaQuery.sizeOf(context).width >= 700;
     return Scaffold(
       backgroundColor: t.p.bg,
-      body: Stack(children: [
-        Positioned.fill(child: Opacity(opacity: 0.7, child: Scenery(t: t, style: app.background))),
-        SafeArea(
+      body: GlassBackdrop(
+        signature: Object.hash(t.p, app.background),
+        background: ColoredBox(color: t.p.bg, child: Opacity(opacity: 0.7, child: Scenery(t: t, style: app.background))),
+        child: SafeArea(
           child: Column(children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
@@ -131,7 +132,7 @@ class _SessionScreenState extends State<SessionScreen> {
             ),
           ]),
         ),
-      ]),
+      ),
     );
   }
 
