@@ -1,0 +1,7 @@
+Resources/*.json
+Resources/*.ttf
+Info.plist
+*.xcodeproj
+build/
+Payload/
+*.ipa

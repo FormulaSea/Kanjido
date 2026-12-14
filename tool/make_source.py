@@ -15,6 +15,8 @@ p.add_argument("--url", required=True)
 p.add_argument("--size", type=int, required=True)
 p.add_argument("--notes", default="")
 p.add_argument("--icon", required=True)
+p.add_argument("--version", default="")
+p.add_argument("--min-os", default="15.0")
 a = p.parse_args()
 
 try:
@@ -53,13 +55,13 @@ app.update({
 })
 notes = pathlib.Path(a.notes).read_text().strip() if a.notes and pathlib.Path(a.notes).exists() else ""
 version = {
-    "version": f"1.0.{a.build}",
+    "version": a.version or f"1.0.{a.build}",
     "buildVersion": str(a.build),
     "date": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
     "localizedDescription": notes or f"Yapı {a.build}",
     "downloadURL": a.url,
     "size": a.size,
-    "minOSVersion": "15.0",
+    "minOSVersion": a.min_os,
 }
 app["versions"] = [version] + [v for v in app.get("versions", []) if v.get("buildVersion") != str(a.build)][:4]
 # Eski AltStore sürümleri için üst düzey alanlar.
