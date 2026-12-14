@@ -45,7 +45,7 @@ jobs:
             -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
             MARKETING_VERSION=2.0.$N CURRENT_PROJECT_VERSION=$N \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            -quiet build 2>&1 | grep -v "^$" | tail -n 200
+            -quiet build 2>&1 | tail -n 250
           mkdir -p Payload
           cp -R build/Build/Products/Release-iphoneos/Kanjido.app Payload/
           zip -qry "Kanjido-ios-2.0.$N.ipa" Payload
