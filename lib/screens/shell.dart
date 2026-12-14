@@ -140,7 +140,7 @@ class Sidebar extends StatelessWidget {
             child: Row(children: [
               const LogoMark(),
               const SizedBox(width: 10),
-              Text('Kanjidō', style: S.title(t.ink, 19)),
+              Flexible(child: Text('Kanjidō', maxLines: 1, overflow: TextOverflow.ellipsis, style: S.title(t.ink, 19))),
               const SizedBox(width: 6),
               Text('漢字道', style: S.mincho(t.muted, size: 12)),
             ]),
@@ -159,7 +159,7 @@ class Sidebar extends StatelessWidget {
                   child: Row(children: [
                     SizedBox(width: 24, child: Icon(tab.icon, size: 20, color: Nav.tab.value == tab ? t.accent : t.muted)),
                     const SizedBox(width: 12),
-                    Expanded(child: Text(tab.title, style: S.text(t.ink, 16, weight: Nav.tab.value == tab ? FontWeight.w600 : FontWeight.w400))),
+                    Expanded(child: Text(tab.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: S.text(t.ink, 16, weight: Nav.tab.value == tab ? FontWeight.w600 : FontWeight.w400))),
                     Text(tab.jp, style: S.mincho(t.muted, size: 12)),
                   ]),
                 ),
@@ -216,7 +216,10 @@ class TabBarGlass extends StatelessWidget {
                 child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                   Icon(tab.icon, size: 20, color: Nav.tab.value == tab ? t.accent : t.ink),
                   const SizedBox(height: 3),
-                  Text(tab.title, style: S.text(Nav.tab.value == tab ? t.accent : t.ink, 11, weight: Nav.tab.value == tab ? FontWeight.w600 : FontWeight.w400)),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(tab.title, maxLines: 1, style: S.text(Nav.tab.value == tab ? t.accent : t.ink, 11, weight: Nav.tab.value == tab ? FontWeight.w600 : FontWeight.w400)),
+                  ),
                 ]),
               ),
             ),

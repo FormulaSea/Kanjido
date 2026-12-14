@@ -315,11 +315,10 @@ class _SessionScreenState extends State<SessionScreen> {
   Widget _done(Kt t) {
     final app = AppScope.read(context);
     final list = _kanji;
-    Widget stat(String n, String label) => Padding(
-          padding: const EdgeInsets.only(right: 28),
+    Widget stat(String n, String label) => Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(n, style: S.title(t.ink, 26)),
-            Text(label, style: S.text(t.muted, 13)),
+            FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(label, maxLines: 1, style: S.text(t.muted, 13))),
           ]),
         );
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

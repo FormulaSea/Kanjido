@@ -114,19 +114,23 @@ class _LevelsScreenState extends State<LevelsScreen> {
                 legend('Yeni', t.muted, false),
               ]),
               const SizedBox(height: 14),
-              Row(children: [
-                Pill(
+              Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                Flexible(
+                  child: Pill(
                   app.hideLearned ? 'Öğrenilenler gizli ($learned)' : 'Öğrenilenleri gizle',
                   icon: app.hideLearned ? Icons.visibility_off_outlined : Icons.visibility_outlined,
                   selected: app.hideLearned,
                   onTap: () => app.update((s) => s.hideLearned = !s.hideLearned),
+                  ),
                 ),
-                const Spacer(),
-                Text('Kare', style: S.text(t.muted, 13)),
                 const SizedBox(width: 8),
-                zoom(Icons.zoom_out, 'Kareleri küçült', app.gridTile <= 44 ? null : () => app.update((s) => s.gridTile = (s.gridTile - 12).clamp(44.0, 160.0).toDouble())),
-                const SizedBox(width: 8),
-                zoom(Icons.zoom_in, 'Kareleri büyüt', app.gridTile >= 160 ? null : () => app.update((s) => s.gridTile = (s.gridTile + 12).clamp(44.0, 160.0).toDouble())),
+                Row(mainAxisSize: MainAxisSize.min, children: [
+                  Text('Kare', style: S.text(t.muted, 13)),
+                  const SizedBox(width: 8),
+                  zoom(Icons.zoom_out, 'Kareleri küçült', app.gridTile <= 44 ? null : () => app.update((s) => s.gridTile = (s.gridTile - 12).clamp(44.0, 160.0).toDouble())),
+                  const SizedBox(width: 8),
+                  zoom(Icons.zoom_in, 'Kareleri büyüt', app.gridTile >= 160 ? null : () => app.update((s) => s.gridTile = (s.gridTile + 12).clamp(44.0, 160.0).toDouble())),
+                ]),
               ]),
               const SizedBox(height: 14),
               if (shown.isEmpty)

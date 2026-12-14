@@ -229,11 +229,11 @@ class Pill extends StatelessWidget {
       radius: 999,
       child: Container(
         height: height,
-        padding: const EdgeInsets.symmetric(horizontal: 14),
+        padding: EdgeInsets.symmetric(horizontal: expand ? 4 : 14),
         decoration: BoxDecoration(color: selected ? t.accent : t.soft, borderRadius: BorderRadius.circular(999)),
         child: Row(mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
           if (icon != null) ...[Icon(icon, size: 17, color: fg), const SizedBox(width: 6)],
-          Text(label, style: S.text(fg, 14, weight: selected ? FontWeight.w600 : FontWeight.w500)),
+          Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: S.text(fg, 14, weight: selected ? FontWeight.w600 : FontWeight.w500))),
         ]),
       ),
     );

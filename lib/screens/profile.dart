@@ -57,13 +57,16 @@ class ProfileScreen extends StatelessWidget {
           ]),
         );
 
-    Widget switchRow(String label, bool v, ValueChanged<bool> onChanged) => SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          value: v,
-          onChanged: onChanged,
-          activeThumbColor: Colors.white,
-          activeTrackColor: t.accent,
-          title: Text(label, style: S.text(t.ink, 16)),
+    Widget switchRow(String label, bool v, ValueChanged<bool> onChanged) => Material(
+          type: MaterialType.transparency,
+          child: SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            value: v,
+            onChanged: onChanged,
+            activeThumbColor: Colors.white,
+            activeTrackColor: t.accent,
+            title: Text(label, style: S.text(t.ink, 16)),
+          ),
         );
 
     return SheetPage(
