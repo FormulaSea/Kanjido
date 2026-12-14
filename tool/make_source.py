@@ -59,7 +59,7 @@ version = {
     "localizedDescription": notes or f"Yapı {a.build}",
     "downloadURL": a.url,
     "size": a.size,
-    "minOSVersion": "13.0",
+    "minOSVersion": "15.0",
 }
 app["versions"] = [version] + [v for v in app.get("versions", []) if v.get("buildVersion") != str(a.build)][:4]
 # Eski AltStore sürümleri için üst düzey alanlar.
