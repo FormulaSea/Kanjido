@@ -215,12 +215,13 @@ struct Ruby: View {
     var blank: Int? = nil
     var blankFill: String? = nil
     var blankColor: Color? = nil
-    var forceFurigana = false
+    /// Testte: genel furigana ayarı yok sayılır, yalnızca bilinmeyen kanjilerin okunuşu görünür.
+    var quiz = false
 
     private func needs(_ i: Int) -> Bool {
         let seg = segs[i]
         if seg.r == nil || i == underline { return false }
-        if store.s.furigana || forceFurigana || i == blank { return true }
+        if (store.s.furigana && !quiz) || i == blank { return true }
         return kanjiChars(seg.t).contains { store.s.cards[$0] == nil }
     }
 

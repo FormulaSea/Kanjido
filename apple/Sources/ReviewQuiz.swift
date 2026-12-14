@@ -258,7 +258,8 @@ struct QuizRunner: View {
                                  underline: q.type == .reading ? q.target : nil,
                                  blank: q.type == .kanji ? q.target : nil,
                                  blankFill: answered ? s.s[q.target].t : nil,
-                                 blankColor: answered ? (right ? th.ok : th.bad) : nil)
+                                 blankColor: answered ? (right ? th.ok : th.bad) : nil,
+                                 quiz: true)
                             if answered {
                                 if q.type == .reading { Text(q.answer).font(.kana(16, bold: true)).foregroundStyle(right ? th.ok : th.bad) }
                                 Text(s.tr).font(.system(size: 16, design: .serif)).italic().foregroundStyle(th.muted)
