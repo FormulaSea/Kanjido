@@ -168,9 +168,11 @@ jobs:
           fi
 
           # Kaynak JSON
-          SHA=$(gh api "repos/$REPO/contents/sidestore.json" --jq .sha 2>/dev/null || true)
-          if [ -n "$SHA" ]; then
-            gh api "repos/$REPO/contents/sidestore.json" --jq .content | python3 -c "import base64,sys;sys.stdout.write(base64.b64decode(sys.stdin.read()).decode())" > old.json
+          # Var olan kaynağı oku (yoksa yeni oluşturulur). gh hata gövdesini de yazdığı için çıkış koduna bakılır.
+          SHA=""
+          if gh api "repos/$REPO/contents/sidestore.json" > meta.json 2>/dev/null; then
+            SHA=$(python3 -c "import json;print(json.load(open('meta.json'))['sha'])")
+            python3 -c "import json,base64;open('old.json','wb').write(base64.b64decode(json.load(open('meta.json'))['content']))"
           else
             echo '{}' > old.json
           fi
