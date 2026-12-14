@@ -38,12 +38,40 @@ class Palette {
   Color get badSoft => dark ? const Color(0xFF321B18) : const Color(0xFFF2DED6);
 }
 
+/// Arka plan çizimleri için gökyüzü, güneş ve dağ renkleri (iOS ile aynı).
+class Scene {
+  const Scene(this.sky1, this.sky2, this.sun, this.m1, this.m2, this.m3, this.snow);
+  final Color sky1, sky2, sun, m1, m2, m3, snow;
+}
+
+const _scenes = <String, Scene>{
+  'light': Scene(Color(0xFFDCE6F2), Color(0xFFF7F8FA), Color(0xFFF2C46B), Color(0xFFC9D2DC), Color(0xFF98A6B6), Color(0xFF5B6878), Color(0xFFFFFFFF)),
+  'ivory': Scene(Color(0xFFF2D9BE), Color(0xFFF6EFE3), Color(0xFFE9935C), Color(0xFFD5C6AE), Color(0xFFA8967C), Color(0xFF6E604E), Color(0xFFFCF9F2)),
+  'night': Scene(Color(0xFF0D1220), Color(0xFF262A36), Color(0xFFE9E3D3), Color(0xFF2C3040), Color(0xFF1E2130), Color(0xFF121420), Color(0xFFD9DCE6)),
+  'sakura': Scene(Color(0xFFF3CFD6), Color(0xFFFBF1F1), Color(0xFFE58EA4), Color(0xFFDDBCC4), Color(0xFFB48E98), Color(0xFF76545E), Color(0xFFFFF7F8)),
+  'matcha': Scene(Color(0xFFDCE4C4), Color(0xFFF3F5EA), Color(0xFFC9B85E), Color(0xFFBCC79E), Color(0xFF8E9B6C), Color(0xFF56613E), Color(0xFFF8F9F0)),
+  'aizome': Scene(Color(0xFF0E1830), Color(0xFF2A3E66), Color(0xFFE8A15B), Color(0xFF2E4372), Color(0xFF22355C), Color(0xFF16243F), Color(0xFFD7DFEE)),
+  'sumi': Scene(Color(0xFF1F1D1B), Color(0xFF3A3632), Color(0xFFE8604F), Color(0xFF4A4640), Color(0xFF33302C), Color(0xFF1E1C1A), Color(0xFFE6E1D8)),
+  'momiji': Scene(Color(0xFFF1CDB3), Color(0xFFFAF0E7), Color(0xFFD9572E), Color(0xFFDDB79C), Color(0xFFB4836A), Color(0xFF6E3E2E), Color(0xFFFDF6F0)),
+};
+
+extension PaletteScene on Palette {
+  Scene get sc => _scenes[id] ?? _scenes['ivory']!;
+}
+
 /// Seçili vurgu rengiyle çözülmüş tema.
 class Kt {
   Kt(this.p, int accentIndex) : accent = p.fixedAccent ?? p.accents[_safe(accentIndex, p.accents.length)].$2;
   static int _safe(int i, int len) => i < 0 ? 0 : (i >= len ? len - 1 : i);
   final Palette p;
   final Color accent;
+  Color get ink => p.ink;
+  Color get muted => p.muted;
+  Color get paper => p.paper;
+  Color get line => p.line2;
+  /// Cam üzerinde seçili öğe dolgusu.
+  Color get sel => p.dark ? Colors.white.withValues(alpha: 0.13) : Colors.white.withValues(alpha: 0.6);
+  Color get soft => p.ink.withValues(alpha: 0.07);
   Color get accentSoft => Color.lerp(p.bg, accent, 0.14)!;
   Color get brandFold => p.dark ? accent : Color.lerp(accent, Colors.white, 0.3)!;
 }
@@ -152,5 +180,8 @@ class S {
   static TextStyle jp(Color c, {double size = 15, bool bold = false}) =>
       TextStyle(fontFamily: F.jp, fontWeight: bold ? FontWeight.w700 : FontWeight.w400, fontSize: size, height: 1.45, color: c);
   static TextStyle kanji(Color c, double size) => TextStyle(fontFamily: F.kanji, fontWeight: FontWeight.w600, fontSize: size, height: 1.25, color: c);
+  /// iOS'taki sistem başlık yazısına karşılık.
+  static TextStyle title(Color c, double size) => TextStyle(fontFamily: F.display, fontWeight: FontWeight.w600, fontSize: size, height: 1.15, letterSpacing: -0.02 * size, color: c, fontFamilyFallback: F.fallback);
+  static TextStyle text(Color c, double size, {FontWeight weight = FontWeight.w400}) => TextStyle(fontFamily: F.sans, fontWeight: weight, fontSize: size, height: 1.35, color: c, fontFamilyFallback: F.fallback);
   static TextStyle mincho(Color c, {double size = 12}) => TextStyle(fontFamily: F.mincho, fontWeight: FontWeight.w600, fontSize: size, height: 1.3, color: c);
 }

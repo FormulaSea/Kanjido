@@ -56,10 +56,11 @@ class Planner {
   static (int, String?) newCountToday({required int dailyNew, required int due, required List<int> recent}) {
     var n = dailyNew;
     String? note;
-    if (due >= 40) {
+    final stop = max(40, dailyNew * 8), slow = max(20, dailyNew * 4);
+    if (due >= stop) {
       n = 0;
       note = '$due tekrar birikmiş: bugün yeni kanji yok, önce tekrar.';
-    } else if (due >= 20) {
+    } else if (due >= slow) {
       n = (dailyNew / 2).ceil();
       note = '$due tekrar birikmiş: yeni kanji $n ile sınırlandı.';
     }

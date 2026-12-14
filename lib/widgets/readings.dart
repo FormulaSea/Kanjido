@@ -24,17 +24,18 @@ class Readings extends StatelessWidget {
           button: true,
           label: '$r, dinle',
           child: Material(
-            color: main ? t.accentSoft : t.p.paper,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: BorderSide(color: main ? t.accent : t.p.line2)),
+            color: main ? t.accent : t.sel,
+            shape: const StadiumBorder(),
             child: InkWell(
-              borderRadius: BorderRadius.circular(8),
+              customBorder: const StadiumBorder(),
               onTap: () => Speech.say(r, context: context),
               child: ExcludeSemantics(
-                child: Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 10, vertical: big ? 7 : 5),
+                child: Container(
+                  height: big ? 44 : 40,
+                  padding: const EdgeInsets.symmetric(horizontal: 13),
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    if (tag.isNotEmpty) ...[Text(tag, style: S.mincho(t.accent, size: 11)), const SizedBox(width: 5)],
-                    Text(r, style: S.jp(t.p.ink, size: big ? 18 : 15, bold: main)),
+                    if (tag.isNotEmpty) ...[Opacity(opacity: 0.8, child: Text(tag, style: S.mincho(main ? Colors.white : t.ink, size: 11))), const SizedBox(width: 5)],
+                    Text(r, style: S.jp(main ? Colors.white : t.ink, size: big ? 18 : 15, bold: true)),
                   ]),
                 ),
               ),
@@ -42,18 +43,21 @@ class Readings extends StatelessWidget {
           ),
         );
 
-    return Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+    return Wrap(spacing: 7, runSpacing: 7, crossAxisAlignment: WrapCrossAlignment.center, children: [
       Semantics(
         button: true,
         label: '${k.c} okunuşunu dinle: $primary',
-        child: InkResponse(
-          radius: 22,
-          onTap: () => Speech.say(primary, context: context),
-          child: Container(
-            width: big ? 40 : 34,
-            height: big ? 40 : 34,
-            decoration: BoxDecoration(color: t.p.ink, shape: BoxShape.circle),
-            child: Icon(Icons.volume_up_rounded, size: big ? 20 : 17, color: t.p.onPrimary),
+        child: Material(
+          color: t.accent,
+          shape: const CircleBorder(),
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: () => Speech.say(primary, context: context),
+            child: SizedBox(
+              width: big ? 44 : 40,
+              height: big ? 44 : 40,
+              child: Icon(Icons.volume_up_rounded, size: big ? 20 : 18, color: Colors.white),
+            ),
           ),
         ),
       ),

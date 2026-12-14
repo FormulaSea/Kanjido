@@ -1,18 +1,22 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 
 import '../data.dart';
-import '../state.dart';
 import '../speech.dart';
+import '../state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/glass.dart';
 import '../widgets/readings.dart';
+import '../widgets/scenery.dart';
 import 'kanji_detail.dart';
-import 'practice.dart';
 import 'quiz.dart';
 import 'review.dart';
+import 'write.dart';
 
 /// Günlük ders: Öğren → Yaz → Tekrar → Test → Bitti.
-/// Tüm adımlar tek ekranda, sırayla ilerler; yarıda kalırsa aynı adımdan sürer.
+/// Tüm adımlar tek ekranda sırayla ilerler; yarıda kalırsa aynı adımdan sürer.
 class SessionScreen extends StatefulWidget {
   const SessionScreen({super.key});
   @override
@@ -20,30 +24,58 @@ class SessionScreen extends StatefulWidget {
 }
 
 class _SessionScreenState extends State<SessionScreen> {
-  late SessionData _s;
+  final pad = PadController();
   final _scroll = ScrollController();
-  final _pad = GlobalKey<WritingPadState>();
-  int _i = 0; // öğren / yaz adımında sıradaki kanji
+  late SessionData _s;
+  int _i = 0;
   bool _written = false;
-  int _reviewed = 0, _quizScore = 0, _quizTotal = 0;
+  int _reviewed = 0;
+  int? _quizScore;
+  List<String> _due = const [];
+  bool _ready = false;
 
-  static const _steps = [
-    (SessionStep.learn, 'Öğren', '学'),
-    (SessionStep.write, 'Yaz', '書'),
-    (SessionStep.review, 'Tekrar', '復'),
-    (SessionStep.quiz, 'Test', '試'),
-  ];
+  static const _steps = [(SessionStep.learn, 'Öğren', '学'), (SessionStep.write, 'Yaz', '書'), (SessionStep.review, 'Tekrar', '復'), (SessionStep.quiz, 'Test', '試')];
+
+  List<String> get _kanji => _s.kanji.where((c) => Db.get(c) != null).toList();
+  List<String> get _writable => _kanji.where((c) => Db.strokes(c) != null).toList();
 
   @override
   void initState() {
     super.initState();
-    _s = AppScope.read(context).todaySession();
+    pad.addListener(_onPad);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_ready) return;
+    _ready = true;
+    final app = AppScope.read(context);
+    _s = app.todaySession();
+    // Öğrenilecek ya da yazılacak bir şey yoksa ilgili adımı atla.
+    if (_s.step == SessionStep.learn && _kanji.isEmpty) _s.step = SessionStep.review;
+    if (_s.step == SessionStep.write && _writable.isEmpty) _s.step = SessionStep.review;
+    if (_s.step == SessionStep.review) _due = app.dueChars();
+    if (_s.step == SessionStep.write) pad.load(_writable.first);
   }
 
   @override
   void dispose() {
+    pad.removeListener(_onPad);
+    pad.dispose();
     _scroll.dispose();
     super.dispose();
+  }
+
+  void _onPad() {
+    if (!pad.complete || _written || _s.step != SessionStep.write) return;
+    final list = _writable;
+    if (_i >= list.length) return;
+    final app = AppScope.read(context);
+    app.recordWriting(list[_i], mistakes: pad.mistakes, guided: true);
+    final k = Db.get(list[_i]);
+    if (app.autoSpeak && k != null) Speech.say(Speech.primaryReading(k), context: context);
+    setState(() => _written = true);
   }
 
   void _go(SessionStep step) {
@@ -51,10 +83,12 @@ class _SessionScreenState extends State<SessionScreen> {
     if (step.index > SessionStep.learn.index) app.introduce(_s.kanji); // yeni kanjiler tekrar destesine girer
     app.setStep(step);
     setState(() {
-      _s = app.session ?? _s;
+      _s.step = step;
       _i = 0;
       _written = false;
+      if (step == SessionStep.review) _due = app.dueChars(); // kuyruk bu adıma girildiği anda hesaplanır
     });
+    if (step == SessionStep.write && _writable.isNotEmpty) pad.load(_writable.first);
     if (_scroll.hasClients) _scroll.jumpTo(0);
   }
 
@@ -62,283 +96,274 @@ class _SessionScreenState extends State<SessionScreen> {
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
     final t = app.t;
-    final step = _s.step;
-    final kanji = _s.kanji.where((c) => Db.get(c) != null).toList();
-    final writable = kanji.where((c) => Db.strokes(c) != null).toList();
+    final wide = MediaQuery.sizeOf(context).width >= 700;
+    return Scaffold(
+      backgroundColor: t.p.bg,
+      body: Stack(children: [
+        Positioned.fill(child: Opacity(opacity: 0.7, child: Scenery(t: t, style: app.background))),
+        SafeArea(
+          child: Column(children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
+              child: Row(children: [
+                IconGlassButton(icon: Icons.close, label: 'Dersi kapat', onTap: () => Navigator.of(context).maybePop()),
+                const Spacer(),
+                Flexible(flex: 8, child: _stepper(t, wide)),
+                const Spacer(),
+                const SizedBox(width: 48),
+              ]),
+            ),
+            Expanded(
+              child: LayoutBuilder(builder: (context, c) {
+                final side = c.maxWidth > 820 + 56 ? (c.maxWidth - 820) / 2 : (wide ? 28.0 : 16.0);
+                return ListView(
+                  controller: _scroll,
+                  padding: EdgeInsets.fromLTRB(side, 18, side, 28),
+                  children: [
+                    if (_s.note != null && _s.step.index <= SessionStep.learn.index) ...[
+                      Text(_s.note!, style: S.text(t.muted, 13)),
+                      const SizedBox(height: 12),
+                    ],
+                    _body(t),
+                  ],
+                );
+              }),
+            ),
+          ]),
+        ),
+      ]),
+    );
+  }
 
-    final Widget body = switch (step) {
-      SessionStep.learn when kanji.isNotEmpty => _learn(kanji, t),
-      SessionStep.write when writable.isNotEmpty => _write(writable, t),
-      SessionStep.learn || SessionStep.write || SessionStep.review => ReviewDeck(
-          key: const ValueKey('review'),
-          // Kuyruk bu adıma girildiği anda hesaplanır: bugünün yeni kanjileri de içinde.
-          chars: app.dueChars(),
+  Widget _stepper(Kt t, bool wide) {
+    final step = _s.step;
+    return Glass(
+      stadium: true,
+      padding: const EdgeInsets.all(6),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          for (final (s, label, jp) in _steps)
+            Semantics(
+              selected: s == step,
+              label: label,
+              child: ExcludeSemantics(
+                child: Container(
+                  height: 40,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  decoration: BoxDecoration(color: s == step ? t.sel : null, borderRadius: BorderRadius.circular(999)),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    if (s.index < step.index) Icon(Icons.check_circle, size: 18, color: t.accent) else Text(jp, style: S.mincho(s == step ? t.accent : t.muted, size: 13)),
+                    if (s == step || wide) ...[
+                      const SizedBox(width: 7),
+                      Text(label, style: S.text(s == step ? t.ink : t.muted, 14, weight: s == step ? FontWeight.w600 : FontWeight.w400)),
+                    ],
+                  ]),
+                ),
+              ),
+            ),
+        ]),
+      ),
+    );
+  }
+
+  Widget _body(Kt t) {
+    final app = AppScope.read(context);
+    switch (_s.step) {
+      case SessionStep.learn:
+        if (_kanji.isNotEmpty) return _learn(t);
+        return const SizedBox();
+      case SessionStep.write:
+        if (_writable.isNotEmpty) return _write(t);
+        return const SizedBox();
+      case SessionStep.review:
+        return ReviewDeck(
+          key: ValueKey('review${_due.join()}'),
+          chars: _due,
           onDone: (n) {
             _reviewed = n;
             _go(SessionStep.quiz);
           },
-        ),
-      SessionStep.quiz => QuizRunner(
+        );
+      case SessionStep.quiz:
+        final list = _kanji;
+        return QuizRunner(
           key: const ValueKey('quiz'),
           level: app.level,
-          focus: kanji,
-          count: kanji.isEmpty ? 8 : (kanji.length + 4).clamp(5, 10).toInt(),
+          focus: list,
+          count: list.isEmpty ? 8 : min(10, max(5, list.length + 4)),
           doneLabel: 'Dersi bitir',
           onDone: (score) {
             _quizScore = score;
-            _quizTotal = 1;
             _go(SessionStep.done);
           },
-        ),
-      SessionStep.done => _done(kanji, t),
-    };
+        );
+      case SessionStep.done:
+        return _done(t);
+    }
+  }
 
-    return Scaffold(
-      backgroundColor: t.p.bg,
-      body: SafeArea(
-        child: Column(children: [
-          SubHeader(title: 'Bugünkü ders', close: true),
-          _Stepper(current: step, steps: _steps, skipLearn: kanji.isEmpty),
-          Expanded(
-            child: ListView(
-              controller: _scroll,
-              padding: EdgeInsets.fromLTRB(_side(context), 12, _side(context), 28),
-              children: [
-                if (_s.note != null && step.index <= SessionStep.learn.index) ...[
-                  Text(_s.note!, style: S.label(t.p.muted)),
-                  const SizedBox(height: 10),
-                ],
-                body,
-              ],
-            ),
+  Widget _counter(String label, int n, Kt t) => Row(children: [
+        Kicker(label),
+        const Spacer(),
+        for (var j = 0; j < n; j++)
+          Container(
+            width: 16,
+            height: 4,
+            margin: const EdgeInsets.only(left: 6),
+            decoration: BoxDecoration(color: j <= _i ? t.ink : t.ink.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(2)),
           ),
+        const SizedBox(width: 8),
+        Text('${_i + 1}/$n', style: S.mono(t.muted, size: 13)),
+      ]);
+
+  Widget _learn(Kt t) {
+    final list = _kanji;
+    final idx = _i.clamp(0, list.length - 1).toInt();
+    final k = Db.get(list[idx])!;
+    final last = idx >= list.length - 1;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _counter('Yeni kanji', list.length, t),
+      const SizedBox(height: 16),
+      Glass(radius: 34, padding: const EdgeInsets.all(24), child: KanjiLesson(key: ValueKey(k.c), kanji: k, autoplay: true, compact: true)),
+      const SizedBox(height: 16),
+      Row(children: [
+        if (idx > 0) ...[GlassButton('Önceki', big: true, onTap: () => setState(() => _i = idx - 1)), const SizedBox(width: 10)],
+        Expanded(
+          child: TintButton(last ? 'Yazmaya geç' : 'Sonraki kanji', big: true, expand: true, onTap: () {
+            if (last) {
+              _go(_writable.isEmpty ? SessionStep.review : SessionStep.write);
+            } else {
+              setState(() => _i = idx + 1);
+              if (_scroll.hasClients) _scroll.jumpTo(0);
+            }
+          }),
+        ),
+      ]),
+    ]);
+  }
+
+  Widget _write(Kt t) {
+    final list = _writable;
+    final idx = _i.clamp(0, list.length - 1).toInt();
+    final k = Db.get(list[idx])!;
+    final last = idx >= list.length - 1;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _counter('Yazılış', list.length, t),
+      const SizedBox(height: 16),
+      Glass(
+        radius: 30,
+        padding: const EdgeInsets.all(20),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Flexible(child: Text(k.meaning, style: S.title(t.ink, 22))),
+            const SizedBox(width: 12),
+            Text('${k.st} çizgi', style: S.mono(t.muted, size: 13)),
+          ]),
+          const SizedBox(height: 12),
+          Readings(kanji: k, maxKun: 2, maxOn: 2),
         ]),
       ),
-    );
-  }
-
-  double _side(BuildContext context) {
-    final w = MediaQuery.sizeOf(context).width;
-    return w > 792 ? (w - 760) / 2 : 16;
-  }
-
-  Widget _learn(List<String> kanji, Kt t) {
-    final k = Db.get(kanji[_i.clamp(0, kanji.length - 1).toInt()])!;
-    final last = _i >= kanji.length - 1;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      _Counter(label: 'Yeni kanji', i: _i, n: kanji.length),
-      const SizedBox(height: 14),
-      KanjiLesson(key: ValueKey(k.c), kanji: k, autoplay: true, compact: true),
-      const SizedBox(height: 20),
-      Row(children: [
-        if (_i > 0) ...[
-          Btn('Önceki', kind: BtnKind.outline, onTap: () => setState(() => _i--)),
-          const SizedBox(width: 8),
-        ],
-        Expanded(
-          child: Btn(
-            last ? 'Yazmaya geç' : 'Sonraki kanji',
-            big: true,
-            expand: true,
+      const SizedBox(height: 16),
+      Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 520), child: AspectRatio(aspectRatio: 1, child: WritingPad(pad: pad, char: k.c, mode: WriteMode.guided)))),
+      const SizedBox(height: 16),
+      ListenableBuilder(
+        listenable: pad,
+        builder: (_, __) => Row(children: [
+          IconGlassButton(icon: Icons.undo, label: 'Geri al', size: 54, onTap: () {
+            pad.undo();
+            setState(() => _written = false);
+          }),
+          const SizedBox(width: 10),
+          IconGlassButton(
+            icon: _written ? Icons.refresh : Icons.lightbulb_outline,
+            label: _written ? 'Tekrar yaz' : 'İpucu',
+            size: 54,
             onTap: () {
-              if (last) {
-                _go(SessionStep.write);
+              if (_written) {
+                pad.clear();
+                setState(() => _written = false);
               } else {
-                setState(() => _i++);
-                if (_scroll.hasClients) _scroll.jumpTo(0);
+                pad.showHint();
               }
             },
           ),
-        ),
-      ]),
-    ]);
-  }
-
-  Widget _write(List<String> kanji, Kt t) {
-    final c = kanji[_i.clamp(0, kanji.length - 1).toInt()];
-    final k = Db.get(c)!;
-    final last = _i >= kanji.length - 1;
-    void next() {
-      if (last) {
-        _go(SessionStep.review);
-      } else {
-        setState(() {
-          _i++;
-          _written = false;
-        });
-      }
-    }
-
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      _Counter(label: 'Yazılış', i: _i, n: kanji.length),
-      const SizedBox(height: 6),
-      Text.rich(TextSpan(children: [
-        TextSpan(text: '${k.meaning} ', style: S.sub(t.p.ink)),
-        TextSpan(text: '· ${k.st} çizgi', style: S.mono(t.p.muted)),
-      ])),
-      const SizedBox(height: 10),
-      Readings(kanji: k, maxKun: 2, maxOn: 2),
-      const SizedBox(height: 12),
-      WritingPad(
-        key: _pad,
-        char: c,
-        mode: WriteMode.guided,
-        onComplete: (mistakes) {
-          final app = AppScope.read(context);
-          app.recordWriting(c, mistakes: mistakes, guided: true);
-          if (app.autoSpeak) Speech.say(Speech.primaryReading(k), context: context);
-          setState(() => _written = true);
-        },
-      ),
-      const SizedBox(height: 14),
-      Row(children: [
-        Btn('Geri al', kind: BtnKind.outline, icon: Icons.undo, onTap: () => _pad.currentState?.undo()),
-        const SizedBox(width: 8),
-        Btn(_written ? 'Tekrar yaz' : 'İpucu', kind: BtnKind.outline, onTap: () {
-          if (_written) {
-            _pad.currentState?.reset();
-            setState(() => _written = false);
-          } else {
-            _pad.currentState?.showHint();
-          }
-        }),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Btn(
+          const SizedBox(width: 10),
+          Expanded(child: pad.miss != null ? Text(pad.miss!, style: S.text(t.p.bad, 13, weight: FontWeight.w500)) : PadStatus(pad: pad)),
+          const SizedBox(width: 10),
+          TintButton(
             _written ? (last ? 'Tekrara geç' : 'Sonraki') : 'Geç',
-            kind: _written ? BtnKind.primary : BtnKind.outline,
-            expand: true,
-            onTap: next,
+            big: true,
+            color: _written ? t.accent : t.muted,
+            onTap: () {
+              if (last) {
+                _go(SessionStep.review);
+              } else {
+                setState(() {
+                  _i = idx + 1;
+                  _written = false;
+                });
+                pad.load(list[idx + 1]);
+              }
+            },
           ),
-        ),
-      ]),
+        ]),
+      ),
     ]);
   }
 
-  Widget _done(List<String> kanji, Kt t) {
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      PaperCard(
-        padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Expanded(child: Text('今日の稽古 · おわり', style: S.mincho(t.accent, size: 14))),
-            Hanko(AppScope.read(context).streak),
+  Widget _done(Kt t) {
+    final app = AppScope.read(context);
+    final list = _kanji;
+    Widget stat(String n, String label) => Padding(
+          padding: const EdgeInsets.only(right: 28),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(n, style: S.title(t.ink, 26)),
+            Text(label, style: S.text(t.muted, 13)),
           ]),
-          const SizedBox(height: 8),
-          Text('Bugünlük tamam', style: S.big(t.p.ink)),
-          const SizedBox(height: 16),
-          if (kanji.isNotEmpty) ...[
+        );
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Glass(
+        radius: 34,
+        padding: const EdgeInsets.all(26),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [Expanded(child: Text('今日の稽古 · おわり', style: S.mincho(t.accent, size: 14))), Hanko(app.streak)]),
+          const SizedBox(height: 10),
+          Text('Bugünlük tamam', style: S.title(t.ink, 30)),
+          if (list.isNotEmpty) ...[
+            const SizedBox(height: 14),
             Wrap(spacing: 8, runSpacing: 8, children: [
-              for (final c in kanji)
+              for (final c in list)
                 Container(
-                  width: 48,
-                  height: 48,
+                  width: 52,
+                  height: 52,
                   alignment: Alignment.center,
-                  decoration: BoxDecoration(color: t.p.bg, border: Border.all(color: t.p.line), borderRadius: BorderRadius.circular(8)),
-                  child: Text(c, style: S.kanji(t.p.ink, 26).copyWith(height: 1.2)),
+                  decoration: BoxDecoration(color: t.paper, borderRadius: BorderRadius.circular(14)),
+                  child: Text(c, style: S.kanji(t.ink, 28).copyWith(height: 1.15)),
                 ),
             ]),
-            const SizedBox(height: 16),
           ],
+          const SizedBox(height: 16),
           Row(children: [
-            _Stat(n: '${kanji.length}', label: 'yeni kanji'),
-            _Stat(n: '$_reviewed', label: 'tekrar'),
-            _Stat(n: _quizTotal == 0 ? '—' : '$_quizScore', label: 'doğru cevap'),
+            stat('${list.length}', 'yeni kanji'),
+            stat('$_reviewed', 'tekrar'),
+            stat(_quizScore == null ? '—' : '$_quizScore', 'doğru cevap'),
           ]),
         ]),
       ),
-      const SizedBox(height: 14),
-      Btn('Ana sayfaya dön', big: true, expand: true, onTap: () => Navigator.of(context).maybePop()),
-      const SizedBox(height: 4),
-      Center(
-        child: Btn('Birkaç kanji daha', kind: BtnKind.link, onTap: () {
-          final next = AppScope.read(context).extraSession(3);
-          if (next.kanji.isEmpty) return;
-          setState(() {
-            _s = next;
-            _i = 0;
-            _reviewed = 0;
-            _quizTotal = 0;
-          });
-        }),
-      ),
+      const SizedBox(height: 16),
+      TintButton('Ana sayfaya dön', big: true, expand: true, onTap: () => Navigator.of(context).maybePop()),
+      const SizedBox(height: 10),
+      GlassButton('Birkaç kanji daha', expand: true, onTap: () {
+        final next = app.extraSession(3);
+        if (next.kanji.isEmpty) return;
+        setState(() {
+          _s = next;
+          _i = 0;
+          _reviewed = 0;
+          _quizScore = null;
+        });
+      }),
     ]);
-  }
-}
-
-class _Counter extends StatelessWidget {
-  const _Counter({required this.label, required this.i, required this.n});
-  final String label;
-  final int i, n;
-  @override
-  Widget build(BuildContext context) {
-    final t = AppScope.of(context).t;
-    return Row(children: [
-      Text(label.toUpperCase(), style: S.kicker(t.accent)),
-      const Spacer(),
-      for (var j = 0; j < n; j++)
-        Container(
-          width: 14,
-          height: 4,
-          margin: const EdgeInsets.only(left: 4),
-          decoration: BoxDecoration(color: j <= i ? t.p.ink : t.p.line, borderRadius: BorderRadius.circular(2)),
-        ),
-      const SizedBox(width: 8),
-      Text('${i + 1}/$n', style: S.mono(t.p.muted)),
-    ]);
-  }
-}
-
-class _Stepper extends StatelessWidget {
-  const _Stepper({required this.current, required this.steps, required this.skipLearn});
-  final SessionStep current;
-  final List<(SessionStep, String, String)> steps;
-  final bool skipLearn;
-  @override
-  Widget build(BuildContext context) {
-    final t = AppScope.of(context).t;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: t.p.line))),
-      child: Row(children: [
-        for (final (s, label, jp) in steps)
-          Expanded(
-            child: Opacity(
-              opacity: skipLearn && (s == SessionStep.learn || s == SessionStep.write) ? 0.35 : 1,
-              child: Column(children: [
-                Container(
-                  height: 3,
-                  margin: const EdgeInsets.symmetric(horizontal: 2),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(2),
-                    color: s.index < current.index ? t.p.ink : (s == current ? t.accent : t.p.line),
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  Text(jp, style: S.mincho(s == current ? t.accent : t.p.sl, size: 12)),
-                  const SizedBox(width: 4),
-                  Text(label, style: S.nav(s == current ? t.p.ink : t.p.muted, s == current)),
-                ]),
-              ]),
-            ),
-          ),
-      ]),
-    );
-  }
-}
-
-class _Stat extends StatelessWidget {
-  const _Stat({required this.n, required this.label});
-  final String n, label;
-  @override
-  Widget build(BuildContext context) {
-    final t = AppScope.of(context).t;
-    return Expanded(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(n, style: S.big(t.p.ink).copyWith(fontSize: 24)),
-        Text(label, style: S.label(t.p.muted)),
-      ]),
-    );
   }
 }

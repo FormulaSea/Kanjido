@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 
 import 'data.dart';
 import 'screens/shell.dart';
-import 'screens/welcome.dart';
 import 'state.dart';
 import 'theme.dart';
 
@@ -25,8 +24,8 @@ class KanjidoApp extends StatelessWidget {
       seedColor: t.accent,
       brightness: t.p.dark ? Brightness.dark : Brightness.light,
       surface: t.p.bg,
-      primary: t.p.ink,
-      onPrimary: t.p.onPrimary,
+      primary: t.accent,
+      onPrimary: Colors.white,
     );
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: t.p.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
@@ -40,7 +39,7 @@ class KanjidoApp extends StatelessWidget {
           splashFactory: InkRipple.splashFactory,
           textSelectionTheme: TextSelectionThemeData(cursorColor: t.accent),
         ),
-        home: app.onboarded ? const Shell() : const WelcomeScreen(),
+        home: const RootView(),
       ),
     );
   }

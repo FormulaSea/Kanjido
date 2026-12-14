@@ -1,32 +1,80 @@
 import 'package:flutter/material.dart';
 
+import '../data.dart';
 import '../state.dart';
 import '../theme.dart';
 import '../update.dart';
+import '../widgets/avatar.dart';
 import '../widgets/common.dart';
+import '../widgets/glass.dart';
+import '../widgets/scenery.dart';
 import 'levels.dart';
-import 'practice.dart';
+import 'profile.dart';
 import 'review.dart';
 import 'today.dart';
 import 'update_screen.dart';
+import 'welcome.dart';
+import 'write.dart';
 
-/// Ana kabuk: telefonda alt sekme çubuğu, tablette sol kenar menüsü.
+enum AppTab { today, levels, review, write }
+
+extension AppTabInfo on AppTab {
+  String get title => const ['Bugün', 'Seviyeler', 'Tekrar', 'Yazılış'][index];
+  String get jp => const ['今日', '級', '復', '書'][index];
+  IconData get icon => const [Icons.home_outlined, Icons.layers_outlined, Icons.repeat_rounded, Icons.edit_outlined][index];
+}
+
+/// Gezinme: sekme ve Yazılış'a gönderilen kanjiler.
+class Nav {
+  static final tab = ValueNotifier<AppTab>(AppTab.today);
+  static final writeChars = ValueNotifier<List<String>?>(null);
+
+  static void go(AppTab t, {List<String>? write}) {
+    writeChars.value = write;
+    tab.value = t;
+  }
+
+  static void profile(BuildContext context) => Navigator.of(context).push(route(const ProfileScreen()));
+}
+
+/// Kök: manzaralı arka plan; ilk açılışta hoş geldin, sonra sekmeli kabuk.
+class RootView extends StatelessWidget {
+  const RootView({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context);
+    final t = app.t;
+    return ValueListenableBuilder<AppTab>(
+      valueListenable: Nav.tab,
+      builder: (context, tab, _) {
+        final list = Db.ofLevel(app.level);
+        final progress = list.isEmpty ? 0.0 : app.learnedIn(app.level) / list.length;
+        final onToday = tab == AppTab.today || !app.onboarded;
+        return Scaffold(
+          backgroundColor: t.p.bg,
+          body: Stack(children: [
+            Positioned.fill(
+              child: Opacity(
+                opacity: onToday ? 1 : 0.55,
+                child: Scenery(t: t, style: app.background, showPath: tab == AppTab.today && app.onboarded, progress: progress, level: app.level),
+              ),
+            ),
+            Positioned.fill(child: app.onboarded ? const Shell() : const WelcomeScreen()),
+          ]),
+        );
+      },
+    );
+  }
+}
+
 class Shell extends StatefulWidget {
   const Shell({super.key});
-  static final tab = ValueNotifier<int>(0);
-
   @override
   State<Shell> createState() => _ShellState();
 }
 
 class _ShellState extends State<Shell> {
-  static const _tabs = [
-    (Icons.home_outlined, 'Bugün', '今日'),
-    (Icons.layers_outlined, 'Seviyeler', '級'),
-    (Icons.repeat_rounded, 'Tekrar', '復'),
-    (Icons.edit_outlined, 'Yazılış', '書'),
-  ];
-
   @override
   void initState() {
     super.initState();
@@ -43,107 +91,137 @@ class _ShellState extends State<Shell> {
 
   @override
   Widget build(BuildContext context) {
-    final t = AppScope.of(context).t;
-    final wide = isWide(context);
-    return ValueListenableBuilder<int>(
-      valueListenable: Shell.tab,
-      builder: (context, index, _) {
-        // Sekmeler her açılışta yeniden kurulur: tekrar kuyruğu gibi veriler hep güncel olur.
+    return ValueListenableBuilder<AppTab>(
+      valueListenable: Nav.tab,
+      builder: (context, tab, _) {
         final body = KeyedSubtree(
-          key: ValueKey(index),
-          child: switch (index) {
-            1 => const LevelsScreen(),
-            2 => const ReviewScreen(),
-            3 => const PracticeScreen(),
-            _ => const TodayScreen(),
+          key: ValueKey(tab),
+          child: switch (tab) {
+            AppTab.levels => const LevelsScreen(),
+            AppTab.review => const ReviewScreen(),
+            AppTab.write => ValueListenableBuilder<List<String>?>(
+                valueListenable: Nav.writeChars,
+                builder: (_, chars, __) => WriteScreen(key: ValueKey(chars?.join() ?? ''), chars: chars),
+              ),
+            AppTab.today => const TodayScreen(),
           },
         );
-        if (wide) {
-          return Scaffold(
-            backgroundColor: t.p.bg,
-            body: Row(children: [
-              Container(
-                width: 96,
-                decoration: BoxDecoration(border: Border(right: BorderSide(color: t.p.line))),
-                child: SafeArea(
-                  right: false,
-                  child: Column(children: [
-                    const SizedBox(height: 18),
-                    const Logo(),
-                    const SizedBox(height: 28),
-                    for (var i = 0; i < _tabs.length; i++) _railItem(t, i, index),
-                  ]),
-                ),
-              ),
-              Expanded(child: body),
-            ]),
-          );
+        if (isWide(context)) {
+          return Row(children: [
+            SafeArea(right: false, child: Padding(padding: const EdgeInsets.fromLTRB(16, 16, 0, 16), child: Sidebar(key: ValueKey(tab)))),
+            Expanded(child: body),
+          ]);
         }
-        return Scaffold(
-          backgroundColor: t.p.bg,
-          body: body,
-          bottomNavigationBar: Container(
-            decoration: BoxDecoration(color: t.p.bg, border: Border(top: BorderSide(color: t.p.line))),
-            child: SafeArea(
-              top: false,
-              child: Padding(
-                padding: const EdgeInsets.only(top: 8, bottom: 8),
-                child: Row(children: [for (var i = 0; i < _tabs.length; i++) Expanded(child: _navItem(t, i, index))]),
-              ),
-            ),
-          ),
-        );
+        return Column(children: [
+          Expanded(child: body),
+          SafeArea(top: false, child: Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 6), child: TabBarGlass(key: ValueKey(tab)))),
+        ]);
       },
     );
   }
+}
 
-  Widget _navItem(Kt t, int i, int index) => Semantics(
-        selected: i == index,
-        button: true,
-        label: _tabs[i].$2,
-        child: InkWell(
-          onTap: () => Shell.tab.value = i,
-          child: ExcludeSemantics(
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Container(
-                width: 52,
-                height: 28,
-                decoration: BoxDecoration(color: i == index ? t.p.surface2 : null, borderRadius: BorderRadius.circular(10)),
-                child: Icon(_tabs[i].$1, size: 21, color: i == index ? t.p.ink : t.p.sl),
-              ),
-              const SizedBox(height: 4),
-              Text(_tabs[i].$2, style: S.nav(i == index ? t.p.ink : t.p.sl, i == index)),
+/// Tablet: yüzen cam kenar menüsü.
+class Sidebar extends StatelessWidget {
+  const Sidebar({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context);
+    final t = app.t;
+    return SizedBox(
+      width: 240,
+      child: Glass(
+        radius: 32,
+        padding: const EdgeInsets.fromLTRB(12, 18, 12, 18),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 0, 8, 16),
+            child: Row(children: [
+              const LogoMark(),
+              const SizedBox(width: 10),
+              Text('Kanjidō', style: S.title(t.ink, 19)),
+              const SizedBox(width: 6),
+              Text('漢字道', style: S.mincho(t.muted, size: 12)),
             ]),
           ),
-        ),
-      );
+          for (final tab in AppTab.values)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Tap(
+                onTap: () => Nav.go(tab),
+                label: tab.title,
+                selected: Nav.tab.value == tab,
+                child: Container(
+                  height: 48,
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  decoration: BoxDecoration(color: Nav.tab.value == tab ? t.sel : null, borderRadius: BorderRadius.circular(16)),
+                  child: Row(children: [
+                    SizedBox(width: 24, child: Icon(tab.icon, size: 20, color: Nav.tab.value == tab ? t.accent : t.muted)),
+                    const SizedBox(width: 12),
+                    Expanded(child: Text(tab.title, style: S.text(t.ink, 16, weight: Nav.tab.value == tab ? FontWeight.w600 : FontWeight.w400))),
+                    Text(tab.jp, style: S.mincho(t.muted, size: 12)),
+                  ]),
+                ),
+              ),
+            ),
+          const Spacer(),
+          Tap(
+            onTap: () => Nav.profile(context),
+            label: 'Profil ve ayarlar',
+            radius: 20,
+            child: Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(color: t.sel.withValues(alpha: t.p.dark ? 0.08 : 0.4), borderRadius: BorderRadius.circular(20)),
+              child: Row(children: [
+                AvatarView(avatar: app.avatar, size: 40),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(app.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: S.text(t.ink, 15, weight: FontWeight.w600)),
+                    Text('N${app.level} · ${levels.firstWhere((l) => l.lv == app.level).name}', style: S.text(t.muted, 12)),
+                  ]),
+                ),
+                Icon(Icons.settings_outlined, size: 20, color: t.muted),
+              ]),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+}
 
-  Widget _railItem(Kt t, int i, int index) => Padding(
-        padding: const EdgeInsets.only(bottom: 14),
-        child: Semantics(
-          selected: i == index,
-          button: true,
-          label: _tabs[i].$2,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(12),
-            onTap: () => Shell.tab.value = i,
-            child: ExcludeSemantics(
-              child: SizedBox(
-                width: 80,
-                child: Column(children: [
-                  Container(
-                    width: 56,
-                    height: 34,
-                    decoration: BoxDecoration(color: i == index ? t.p.surface2 : null, borderRadius: BorderRadius.circular(12)),
-                    child: Icon(_tabs[i].$1, size: 22, color: i == index ? t.p.ink : t.p.sl),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(_tabs[i].$2, style: S.nav(i == index ? t.p.ink : t.p.sl, i == index)),
-                  Text(_tabs[i].$3, style: S.mincho(i == index ? t.accent : t.p.line2, size: 10)),
+/// Telefon: yüzen cam sekme çubuğu.
+class TabBarGlass extends StatelessWidget {
+  const TabBarGlass({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppScope.of(context).t;
+    return Glass(
+      stadium: true,
+      padding: const EdgeInsets.all(6),
+      child: Row(children: [
+        for (final tab in AppTab.values)
+          Expanded(
+            child: Tap(
+              onTap: () => Nav.go(tab),
+              label: tab.title,
+              selected: Nav.tab.value == tab,
+              radius: 999,
+              child: Container(
+                height: 52,
+                decoration: BoxDecoration(color: Nav.tab.value == tab ? t.sel : null, borderRadius: BorderRadius.circular(999)),
+                child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  Icon(tab.icon, size: 20, color: Nav.tab.value == tab ? t.accent : t.ink),
+                  const SizedBox(height: 3),
+                  Text(tab.title, style: S.text(Nav.tab.value == tab ? t.accent : t.ink, 11, weight: Nav.tab.value == tab ? FontWeight.w600 : FontWeight.w400)),
                 ]),
               ),
             ),
           ),
-        ),
-      );
+      ]),
+    );
+  }
 }

@@ -5,41 +5,13 @@ import '../speech.dart';
 import '../state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/glass.dart';
 import '../widgets/kanji_strokes.dart';
 import '../widgets/readings.dart';
-import 'practice.dart';
-import 'sentences.dart';
+import '../widgets/ruby.dart';
+import 'shell.dart';
 
-class KanjiDetailScreen extends StatelessWidget {
-  const KanjiDetailScreen({super.key, required this.char});
-  final String char;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = AppScope.of(context).t;
-    final k = Db.get(char);
-    if (k == null) return KPage(header: const SubHeader(title: 'Kanji'), children: const [Text('Bulunamadı.')]);
-    final list = Db.ofLevel(k.lv);
-    final pos = list.indexWhere((x) => x.c == k.c) + 1;
-    return KPage(
-      header: SubHeader(
-        title: 'Kanji detayı',
-        right: Row(mainAxisSize: MainAxisSize.min, children: [
-          Text('N${k.lv} · $pos / ${list.length}', style: S.mono(t.p.muted, size: 11)),
-          IconButton(
-            tooltip: 'Okunuşu dinle',
-            icon: Icon(Icons.volume_up_outlined, color: t.p.ink, size: 21),
-            onPressed: () => Speech.say(Speech.primaryReading(k), context: context),
-          ),
-        ]),
-      ),
-      children: [KanjiLesson(kanji: k)],
-    );
-  }
-}
-
-/// Kanji dersi: yazılış (animasyon + adım adım), anlam, okunuşlar, kelimeler.
-/// Hem kanji detay sayfasında hem günlük derste kullanılır.
+/// Kanji dersi: yazılış (animasyon + adım adım), anlam, okunuşlar, kelimeler, cümleler.
 class KanjiLesson extends StatefulWidget {
   const KanjiLesson({super.key, required this.kanji, this.autoplay = false, this.compact = false});
   final Kanji kanji;
@@ -54,107 +26,146 @@ class _KanjiLessonState extends State<KanjiLesson> {
   @override
   void initState() {
     super.initState();
-    if (widget.autoplay) _replay();
+    _start();
   }
-
-  void _replay() => WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        setState(() => _play++);
-        if (AppScope.read(context).autoSpeak) Speech.say(Speech.primaryReading(widget.kanji));
-      });
 
   @override
   void didUpdateWidget(KanjiLesson oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.kanji.c != widget.kanji.c && widget.autoplay) _replay();
+    if (oldWidget.kanji.c != widget.kanji.c) _start();
+  }
+
+  void _start() {
+    if (!widget.autoplay) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      setState(() => _play++);
+      if (AppScope.read(context).autoSpeak) Speech.say(Speech.primaryReading(widget.kanji));
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    final t = AppScope.of(context).t;
+    final app = AppScope.of(context);
+    final t = app.t;
     final k = widget.kanji;
     final strokes = Db.strokes(k.c);
     final words = Db.wordsFor(k.c).take(widget.compact ? 3 : 6).toList();
-    final sentenceCount = Db.sentencesFor(k.c).length;
+    final sentences = Db.sentencesFor(k.c).take(widget.compact ? 1 : 6).toList();
 
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Row(children: [
-        Container(
-          width: 150,
-          height: 150,
-          decoration: BoxDecoration(color: t.p.paper, border: Border.all(color: t.p.line2), borderRadius: BorderRadius.circular(10)),
-          child: KanjiStrokes(char: k.c, size: 148, numbers: true, guides: true, playKey: _play, strokeWidth: 4.6),
-        ),
-        const SizedBox(width: 16),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('N${k.lv} · ${k.st} ÇİZGİ', style: S.kicker(t.accent)),
-            const SizedBox(height: 8),
-            Semantics(header: true, child: Text(k.meaning, style: S.big(t.p.ink))),
-          ]),
-        ),
-      ]),
-      const SizedBox(height: 14),
-      Readings(kanji: k, big: true),
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      LayoutBuilder(builder: (context, c) {
+        final stroke = Tap(
+          onTap: () => setState(() => _play++),
+          label: '${k.c} yazılış animasyonunu oynat',
+          radius: 22,
+          child: Container(
+            width: 180,
+            height: 180,
+            decoration: BoxDecoration(color: t.paper, borderRadius: BorderRadius.circular(22), border: Border.all(color: t.line)),
+            child: KanjiStrokes(char: k.c, size: 178, numbers: true, guides: true, playKey: _play, strokeWidth: 4.6),
+          ),
+        );
+        final info = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Kicker('N${k.lv} · ${k.st} çizgi'),
+          const SizedBox(height: 8),
+          Semantics(header: true, child: Text(k.meaning, style: S.title(t.ink, 28))),
+          const SizedBox(height: 10),
+          Readings(kanji: k, big: true),
+        ]);
+        if (c.maxWidth < 430) return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [stroke, const SizedBox(height: 16), info]);
+        return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [stroke, const SizedBox(width: 20), Expanded(child: info)]);
+      }),
       if (strokes != null) ...[
         const SizedBox(height: 18),
         Semantics(
-          label: '${k.c} yazılış sırası, adım adım',
-          child: Wrap(spacing: 8, runSpacing: 8, children: [
-            for (var i = 0; i < strokes.paths.length; i++)
-              Container(
-                width: 56,
-                height: 56,
-                decoration: BoxDecoration(color: t.p.paper, border: Border.all(color: t.p.line), borderRadius: BorderRadius.circular(8)),
-                child: KanjiStrokes(char: k.c, size: 54, upto: i + 1, strokeWidth: 6.5),
-              ),
-          ]),
-        ),
-      ],
-      const SizedBox(height: 16),
-      Row(children: [
-        Expanded(child: Btn('Animasyonu oynat', icon: Icons.play_arrow_rounded, expand: true, onTap: () => setState(() => _play++))),
-        if (!widget.compact) ...[
-          const SizedBox(width: 8),
-          Btn('Kendin yaz', kind: BtnKind.outline, onTap: () => Navigator.of(context).push(route(PracticeScreen(chars: [k.c], standalone: true)))),
-        ],
-      ]),
-      if (words.isNotEmpty) ...[
-        const SectionHeader(title: 'Kelimeler', jp: '言葉'),
-        const SizedBox(height: 4),
-        for (var i = 0; i < words.length; i++)
-          InkWell(
-            onTap: () => Speech.say(words[i].r, context: context),
-            child: Container(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              decoration: BoxDecoration(border: Border(top: i == 0 ? BorderSide.none : BorderSide(color: t.p.line))),
-              child: Row(children: [
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text.rich(TextSpan(children: [
-                      for (final ch in words[i].w.split('')) TextSpan(text: ch, style: S.kanji(ch == k.c ? t.accent : t.p.ink, 20)),
-                    ])),
-                    Text(words[i].r, style: S.jp(t.p.muted, size: 12)),
-                  ]),
+          label: '${k.c} yazılış sırası, ${strokes.paths.length} adım',
+          child: ExcludeSemantics(
+            child: Wrap(spacing: 8, runSpacing: 8, children: [
+              for (var i = 0; i < strokes.paths.length; i++)
+                Container(
+                  width: 52,
+                  height: 52,
+                  decoration: BoxDecoration(color: t.paper, borderRadius: BorderRadius.circular(12)),
+                  child: KanjiStrokes(char: k.c, size: 52, upto: i + 1, strokeWidth: 6.5),
                 ),
-                Flexible(child: Text(words[i].tr, textAlign: TextAlign.right, style: S.body(t.p.ink))),
-              ]),
-            ),
-          ),
-      ],
-      if (sentenceCount > 0 && !widget.compact)
-        InkWell(
-          onTap: () => Navigator.of(context).push(route(SentencesScreen(char: k.c))),
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 48),
-            decoration: BoxDecoration(border: Border(top: BorderSide(color: t.p.line))),
-            child: Row(children: [
-              Expanded(child: Text('Örnek cümleler', style: S.strong(t.p.ink))),
-              Text('$sentenceCount', style: S.mono(t.p.muted)),
-              Icon(Icons.chevron_right, size: 18, color: t.p.muted),
             ]),
           ),
         ),
+      ],
+      if (words.isNotEmpty) ...[
+        const SizedBox(height: 18),
+        const Kicker('Kelimeler', jp: '言葉'),
+        const SizedBox(height: 6),
+        for (var i = 0; i < words.length; i++) ...[
+          if (i > 0) Divider(height: 1, color: t.ink.withValues(alpha: 0.12)),
+          Tap(
+            onTap: () => Speech.say(words[i].r, context: context),
+            label: '${words[i].w}, ${words[i].r}, ${words[i].tr}',
+            radius: 8,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Row(children: [
+                Text(words[i].w, style: S.kanji(t.ink, 22)),
+                const SizedBox(width: 12),
+                Text(words[i].r, style: S.jp(t.muted, size: 13)),
+                const SizedBox(width: 12),
+                Expanded(child: Text(words[i].tr, textAlign: TextAlign.right, style: S.text(t.ink, 15))),
+                const SizedBox(width: 8),
+                Icon(Icons.volume_up_outlined, size: 16, color: t.muted),
+              ]),
+            ),
+          ),
+        ],
+      ],
+      if (sentences.isNotEmpty) ...[
+        const SizedBox(height: 18),
+        const Kicker('Örnek cümleler', jp: '例文'),
+        const SizedBox(height: 8),
+        for (final s in sentences)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Ruby(segments: s.s, size: 21, highlight: k.c, furigana: app.furigana),
+                  const SizedBox(height: 3),
+                  Text(s.tr, style: S.serifItalic(t.muted).copyWith(fontSize: 14)),
+                ]),
+              ),
+              IconButton(tooltip: 'Cümleyi dinle', icon: Icon(Icons.volume_up_outlined, color: t.muted), onPressed: () => Speech.say(s.plain, context: context)),
+            ]),
+          ),
+      ],
     ]);
+  }
+}
+
+class KanjiDetailScreen extends StatelessWidget {
+  const KanjiDetailScreen({super.key, required this.char});
+  final String char;
+
+  @override
+  Widget build(BuildContext context) {
+    final k = Db.get(char);
+    return SheetPage(
+      title: 'Kanji detayı',
+      child: k == null
+          ? const Text('Bulunamadı.')
+          : Glass(
+              radius: 32,
+              padding: const EdgeInsets.all(24),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                KanjiLesson(kanji: k, autoplay: true),
+                if (Db.strokes(char) != null) ...[
+                  const SizedBox(height: 20),
+                  TintButton('Kendin yaz', icon: Icons.edit_outlined, big: true, expand: true, onTap: () {
+                    Nav.go(AppTab.write, write: [char]);
+                    Navigator.of(context).popUntil((r) => r.isFirst);
+                  }),
+                ],
+              ]),
+            ),
+    );
   }
 }

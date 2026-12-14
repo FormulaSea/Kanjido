@@ -4,7 +4,8 @@ import '../state.dart';
 import '../theme.dart';
 import '../update.dart';
 import '../widgets/common.dart';
-import '../widgets/mountain_map.dart';
+import '../widgets/glass.dart';
+import '../widgets/scenery.dart';
 
 /// Yeni sürüm gelince açılan tam ekran.
 class UpdateScreen extends StatefulWidget {
@@ -63,7 +64,7 @@ class _UpdateScreenState extends State<UpdateScreen> {
             constraints: const BoxConstraints(maxWidth: 560),
             child: ListView(padding: const EdgeInsets.fromLTRB(20, 24, 20, 24), children: [
               Row(children: [
-                const Logo(),
+                const LogoMark(),
                 const SizedBox(width: 10),
                 Text('Kanjidō', style: TextStyle(fontFamily: F.display, fontWeight: FontWeight.w600, fontSize: 18, color: t.p.ink)),
                 const Spacer(),
@@ -75,7 +76,7 @@ class _UpdateScreenState extends State<UpdateScreen> {
                 borderRadius: BorderRadius.circular(14),
                 child: DecoratedBox(
                   decoration: BoxDecoration(color: t.p.paper, border: Border.all(color: t.p.line)),
-                  child: MountainMap(level: app.level, progress: 1),
+                  child: SizedBox(height: 230, child: Scenery(t: t, style: app.background, showPath: true, progress: 1, level: app.level)),
                 ),
               ),
               const SizedBox(height: 22),
@@ -86,7 +87,7 @@ class _UpdateScreenState extends State<UpdateScreen> {
               Text('Yapı ${Updater.build} → ${widget.info.build}$mb', style: S.mono(t.p.muted)),
               if (widget.info.notes.isNotEmpty) ...[
                 const SizedBox(height: 16),
-                PaperCard(child: Text(widget.info.notes, style: S.body(t.p.ink))),
+                Glass(radius: 20, padding: const EdgeInsets.all(16), child: Text(widget.info.notes, style: S.body(t.p.ink))),
               ],
               const SizedBox(height: 22),
               if (busy) ...[
@@ -98,9 +99,9 @@ class _UpdateScreenState extends State<UpdateScreen> {
                 Text(_progress! >= 1 ? 'Kurulum açılıyor…' : 'İndiriliyor… %${(_progress! * 100).round()}', style: S.meta(t.p.muted)),
               ] else ...[
                 if (_error != null) ...[Text(_error!, style: S.meta(t.p.bad)), const SizedBox(height: 10)],
-                Btn(_path == null ? 'Şimdi güncelle' : 'Kurulumu yeniden aç', big: true, expand: true, icon: Icons.system_update_alt, onTap: _run),
+                TintButton(_path == null ? 'Şimdi güncelle' : 'Kurulumu yeniden aç', big: true, expand: true, icon: Icons.system_update_alt, onTap: _run),
                 const SizedBox(height: 6),
-                Center(child: Btn('Sonra', kind: BtnKind.link, onTap: () => Navigator.of(context).maybePop())),
+                Center(child: TextButton(onPressed: () => Navigator.of(context).maybePop(), child: Text('Sonra', style: S.text(t.accent, 15)))),
               ],
               const SizedBox(height: 12),
               Text('İlerlemen korunur.', textAlign: TextAlign.center, style: S.label(t.p.sl)),

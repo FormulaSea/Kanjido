@@ -5,6 +5,7 @@ import '../speech.dart';
 import '../state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/glass.dart';
 import '../widgets/readings.dart';
 import '../widgets/ruby.dart';
 
@@ -14,14 +15,15 @@ class QuizScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return KPage(
-      header: SubHeader(title: 'N$level testi', close: true),
-      children: [QuizRunner(level: level, onDone: (_) => Navigator.of(context).maybePop())],
+    return SheetPage(
+      title: 'N$level testi',
+      maxWidth: 820,
+      child: QuizRunner(level: level, onDone: (_) => Navigator.of(context).maybePop()),
     );
   }
 }
 
-/// Okunuş ve "hangi kanji" sorularını sırayla soran bileşen.
+/// Anlam, okunuş ve "boşluğa hangi kanji" sorularını sırayla soran bileşen.
 class QuizRunner extends StatefulWidget {
   const QuizRunner({super.key, required this.level, this.focus = const [], this.count = 10, this.onDone, this.doneLabel = 'Bitir'});
   final int level;
@@ -36,11 +38,11 @@ class QuizRunner extends StatefulWidget {
 
 class _QuizRunnerState extends State<QuizRunner> {
   late List<Question> _qs = _build();
-
-  List<Question> _build() => QuizBuilder().build(widget.level, count: widget.count, focus: widget.focus, known: AppScope.read(context).known);
   int _idx = 0;
   int _score = 0;
   String? _picked;
+
+  List<Question> _build() => QuizBuilder().build(widget.level, count: widget.count, focus: widget.focus, known: AppScope.read(context).known);
 
   void _pick(String o) {
     if (_picked != null) return;
@@ -63,35 +65,38 @@ class _QuizRunnerState extends State<QuizRunner> {
     final t = app.t;
 
     if (_qs.isEmpty) {
-      return PaperCard(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Bu seviye için henüz soru yok.', style: S.body(t.p.ink)),
-          if (widget.onDone != null) ...[const SizedBox(height: 12), Btn(widget.doneLabel, expand: true, onTap: () => widget.onDone!(0))],
+      return Glass(
+        radius: 30,
+        padding: const EdgeInsets.all(24),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text('Bu seviye için henüz soru yok.', style: S.text(t.ink, 15)),
+          if (widget.onDone != null) ...[const SizedBox(height: 12), TintButton(widget.doneLabel, expand: true, onTap: () => widget.onDone!(0))],
         ]),
       );
     }
 
     if (_idx >= _qs.length) {
       final pct = (_score / _qs.length * 100).round();
-      return PaperCard(
-        padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
+      return Glass(
+        radius: 32,
+        padding: const EdgeInsets.all(26),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(pct >= 80 ? '見事' : (pct >= 50 ? 'いいね' : 'もう一度'), style: S.mincho(t.accent, size: 14)),
-          const SizedBox(height: 8),
-          Text('$_score / ${_qs.length} doğru', style: S.big(t.p.ink)),
+          const SizedBox(height: 10),
+          Text('$_score / ${_qs.length} doğru', style: S.title(t.ink, 28)),
           const SizedBox(height: 4),
-          Text('%$pct', style: S.mono(t.p.muted)),
-          const SizedBox(height: 16),
+          Text('%$pct', style: S.mono(t.muted, size: 14, bold: true)),
+          const SizedBox(height: 18),
           Row(children: [
-            Btn('Yeniden', kind: BtnKind.outline, onTap: () => setState(() {
+            GlassButton('Yeniden', big: true, onTap: () => setState(() {
                   _qs = _build();
                   _idx = 0;
                   _score = 0;
                   _picked = null;
                 })),
             if (widget.onDone != null) ...[
-              const SizedBox(width: 8),
-              Expanded(child: Btn(widget.doneLabel, expand: true, onTap: () => widget.onDone!(_score))),
+              const SizedBox(width: 10),
+              Expanded(child: TintButton(widget.doneLabel, big: true, expand: true, onTap: () => widget.onDone!(_score))),
             ],
           ]),
         ]),
@@ -100,132 +105,113 @@ class _QuizRunnerState extends State<QuizRunner> {
 
     final q = _qs[_idx];
     final answered = _picked != null;
-    final isReading = q.type == QType.reading;
+    final right = _picked == q.answer;
     final sentence = q.sentence;
     final qk = Db.get(q.kanji);
+    final title = switch (q.type) {
+      QType.meaning => 'Bu kanji ne anlama gelir?',
+      QType.reading => 'Altı çizili kelime nasıl okunur?',
+      QType.kanji => 'Boşluğa hangi kanji gelir?',
+    };
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
-        Text('${_idx + 1} / ${_qs.length}', style: S.mono(t.p.muted)),
+        Text('${_idx + 1} / ${_qs.length}', style: S.mono(t.muted, size: 13, bold: true)),
         const SizedBox(width: 10),
-        Expanded(
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(2),
-            child: LinearProgressIndicator(value: _idx / _qs.length, minHeight: 3, backgroundColor: t.p.line, color: t.p.ink),
-          ),
-        ),
+        Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(3), child: LinearProgressIndicator(value: _idx / _qs.length, minHeight: 4, backgroundColor: t.soft, color: t.accent))),
         const SizedBox(width: 10),
-        Text('$_score ✓', style: S.mono(t.p.ok)),
+        Text('$_score ✓', style: S.mono(t.p.ok, size: 13, bold: true)),
       ]),
-      const SizedBox(height: 14),
-      Text(
-        switch (q.type) {
-          QType.meaning => 'Bu kanji ne anlama gelir?',
-          QType.reading => 'Altı çizili kelime nasıl okunur?',
-          QType.kanji => 'Boşluğa hangi kanji gelir?',
-        },
-        style: S.sub(t.p.ink),
-      ),
-      const SizedBox(height: 10),
-      if (sentence == null)
-        PaperCard(
-          padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
-          child: Column(children: [
-            Text(q.kanji, style: S.kanji(t.p.ink, 92).copyWith(height: 1.15)),
-            if (answered && qk != null) ...[const SizedBox(height: 8), Readings(kanji: qk, maxKun: 2, maxOn: 2)],
-          ]),
-        )
-      else
-        PaperCard(
-          padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Ruby(
-                  segments: sentence.s,
-                  size: 22,
-                  furigana: false,
-                  underline: isReading ? q.target : null,
-                  blank: isReading ? null : q.target,
-                  blankFill: answered ? sentence.s[q.target].t : null,
-                  blankColor: answered ? (_picked == q.answer ? t.p.ok : t.p.bad) : null,
-                ),
-                if (answered) ...[
-                  if (isReading) Text(q.answer, style: S.jp(_picked == q.answer ? t.p.ok : t.p.bad, size: 14, bold: true)),
-                  Text(sentence.tr, style: S.serifItalic(t.p.muted)),
-                ],
-              ]),
-            ),
-            if (answered)
-              IconButton(tooltip: 'Cümleyi dinle', icon: Icon(Icons.volume_up_outlined, color: t.p.sl, size: 20), onPressed: () => Speech.say(sentence.plain, context: context)),
-          ]),
-        ),
-      const SizedBox(height: 12),
-      GridView.count(
-        crossAxisCount: isWide(context) ? 4 : 2,
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        mainAxisSpacing: 8,
-        crossAxisSpacing: 8,
-        childAspectRatio: q.type == QType.kanji ? 1.9 : 2.6,
-        children: [
-          for (final o in q.options) _Option(text: o, kanji: q.type == QType.kanji, state: !answered ? 0 : (o == q.answer ? 1 : (o == _picked ? 2 : 3)), onTap: () => _pick(o)),
-        ],
-      ),
-      if (answered && q.type == QType.kanji && q.notes.isNotEmpty) ...[
-        const SizedBox(height: 12),
-        for (final (c, r, m) in q.notes)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 3),
-            child: Row(children: [
-              SizedBox(width: 30, child: Text(c, style: S.kanji(c == q.answer ? t.p.ok : t.p.ink, 20))),
-              SizedBox(width: 92, child: Text(r, overflow: TextOverflow.ellipsis, style: S.jp(t.p.muted, size: 12.5))),
-              Expanded(child: Text(m, overflow: TextOverflow.ellipsis, style: S.body(t.p.ink))),
+      const SizedBox(height: 16),
+      Glass(
+        radius: 34,
+        padding: const EdgeInsets.all(26),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Semantics(header: true, child: Text(title, style: S.title(t.ink, 21))),
+          const SizedBox(height: 14),
+          if (sentence != null)
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Ruby(
+                    segments: sentence.s,
+                    size: 32,
+                    furigana: false,
+                    underline: q.type == QType.reading ? q.target : null,
+                    blank: q.type == QType.kanji ? q.target : null,
+                    blankFill: answered ? sentence.s[q.target].t : null,
+                    blankColor: answered ? (right ? t.p.ok : t.p.bad) : null,
+                  ),
+                  if (answered) ...[
+                    if (q.type == QType.reading) Text(q.answer, style: S.jp(right ? t.p.ok : t.p.bad, size: 16, bold: true)),
+                    Text(sentence.tr, style: S.serifItalic(t.muted).copyWith(fontSize: 16)),
+                  ],
+                ]),
+              ),
+              if (answered) IconButton(tooltip: 'Cümleyi dinle', icon: Icon(Icons.volume_up_outlined, color: t.muted), onPressed: () => Speech.say(sentence.plain, context: context)),
+            ])
+          else
+            Column(children: [
+              Text(q.kanji, style: S.kanji(t.ink, 110).copyWith(height: 1.2)),
+              if (answered && qk != null) ...[const SizedBox(height: 8), Readings(kanji: qk, maxKun: 2, maxOn: 2)],
             ]),
+          const SizedBox(height: 14),
+          GridView.count(
+            crossAxisCount: MediaQuery.sizeOf(context).width >= 700 ? 4 : 2,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            mainAxisSpacing: 12,
+            crossAxisSpacing: 12,
+            childAspectRatio: q.type == QType.kanji ? 1.3 : 2.3,
+            children: [for (final o in q.options) _option(o, q, answered, t)],
           ),
-      ],
-      const SizedBox(height: 14),
-      if (answered)
-        Btn(_idx == _qs.length - 1 ? 'Sonucu gör' : 'Sonraki', big: true, expand: true, onTap: () => setState(() {
+        ]),
+      ),
+      if (answered) ...[
+        const SizedBox(height: 16),
+        TintButton(_idx == _qs.length - 1 ? 'Sonucu gör' : 'Sonraki', big: true, expand: true, onTap: () => setState(() {
               _idx++;
               _picked = null;
             })),
+      ],
     ]);
   }
-}
 
-class _Option extends StatelessWidget {
-  const _Option({required this.text, required this.kanji, required this.state, required this.onTap});
-  final String text;
-  final bool kanji;
-  final int state; // 0 seçilmedi, 1 doğru, 2 yanlış seçim, 3 diğer
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = AppScope.of(context).t;
-    final bg = switch (state) { 1 => t.p.okSoft, 2 => t.p.badSoft, _ => t.p.paper };
-    final border = switch (state) { 1 => t.p.ok, 2 => t.p.bad, _ => t.p.line2 };
-    return Semantics(
-      button: true,
-      label: text + (state == 1 ? ', doğru' : (state == 2 ? ', yanlış' : '')),
-      child: Material(
-        color: bg,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10), side: BorderSide(color: border, width: state == 1 || state == 2 ? 1.5 : 1)),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(10),
-          onTap: state == 0 ? onTap : null,
-          child: Center(
-            child: Opacity(
-              opacity: state == 3 ? 0.5 : 1,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                child: Text(text, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: kanji
-                        ? S.kanji(t.p.ink, 34).copyWith(height: 1.2)
-                        : (RegExp(r'[\u3040-\u30ff]').hasMatch(text) ? S.jp(t.p.ink, size: 17, bold: true) : S.strong(t.p.ink).copyWith(fontSize: 15.5))),
-              ),
-            ),
+  Widget _option(String o, Question q, bool answered, Kt t) {
+    final correct = answered && o == q.answer;
+    final wrong = answered && o == _picked && o != q.answer;
+    final note = q.notes.where((n) => n.$1 == o).firstOrNull;
+    final isKana = RegExp(r'[぀-ヿ]').hasMatch(o);
+    final Widget label;
+    if (q.type == QType.kanji) {
+      label = Column(mainAxisSize: MainAxisSize.min, children: [
+        Text(o, style: S.kanji(t.ink, 54).copyWith(height: 1.15)),
+        if (answered && note != null)
+          FittedBox(fit: BoxFit.scaleDown, child: Text('${note.$2} · ${note.$3}', maxLines: 1, style: S.text(t.muted, 12))),
+      ]);
+    } else if (isKana) {
+      label = Text(o, textAlign: TextAlign.center, style: S.jp(t.ink, size: 20, bold: true));
+    } else {
+      label = Text(o, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: S.text(t.ink, 17, weight: FontWeight.w600));
+    }
+    return Opacity(
+      opacity: answered && !correct && !wrong ? 0.55 : 1,
+      child: Tap(
+        onTap: answered ? null : () => _pick(o),
+        label: o + (correct ? ', doğru' : (wrong ? ', yanlış' : '')),
+        radius: 24,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          decoration: BoxDecoration(
+            color: correct ? t.p.ok.withValues(alpha: 0.22) : (wrong ? t.p.bad.withValues(alpha: 0.2) : t.sel),
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: correct ? t.p.ok : (wrong ? t.p.bad : Colors.transparent), width: 2),
           ),
+          child: Stack(children: [
+            Center(child: label),
+            if (correct) Positioned(top: 8, right: 0, child: Icon(Icons.check_circle, color: t.p.ok, size: 22)),
+            if (wrong) Positioned(top: 8, right: 0, child: Icon(Icons.cancel, color: t.p.bad, size: 22)),
+          ]),
         ),
       ),
     );

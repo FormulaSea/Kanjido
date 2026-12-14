@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'data.dart';
 import 'fsrs.dart';
 import 'planner.dart';
+import 'speech.dart';
 import 'theme.dart';
 
 enum KanjiStatus { fresh, review, learned }
@@ -49,6 +50,11 @@ class AppState extends ChangeNotifier {
   int level = 5;
   Avatar avatar = const Avatar('fuji', '道', 'shu');
   bool autoSpeak = true;
+  int speechRate = 1; // 0 çok yavaş, 1 yavaş, 2 normal
+  int penSize = 1; // 0 ince, 1 orta, 2 kalın
+  String background = 'mountain';
+  bool hideLearned = false;
+  double gridTile = 68;
   final Map<String, SrsCard> cards = {}; // tanıma (anlam + okunuş)
   final Map<String, SrsCard> writing = {}; // yazma becerisi, ayrı takvim
   final List<int> recent = []; // son tekrar işaretleri (Mark.index)
@@ -74,6 +80,11 @@ class AppState extends ChangeNotifier {
         s.furigana = j['furigana'] as bool? ?? true;
         s.level = j['level'] as int? ?? 5;
         s.autoSpeak = j['autoSpeak'] as bool? ?? true;
+        s.speechRate = j['speechRate'] as int? ?? 1;
+        s.penSize = j['penSize'] as int? ?? 1;
+        s.background = j['background'] as String? ?? 'mountain';
+        s.hideLearned = j['hideLearned'] as bool? ?? false;
+        s.gridTile = (j['gridTile'] as num?)?.toDouble() ?? 68;
         (j['writing'] as Map<String, dynamic>? ?? {}).forEach((k, v) => s.writing[k] = SrsCard.fromJson(v as Map<String, dynamic>));
         s.recent.addAll(List<int>.from(j['recent'] as List? ?? const []));
         if (j['avatar'] != null) s.avatar = Avatar.fromJson(j['avatar'] as Map<String, dynamic>);
@@ -84,6 +95,7 @@ class AppState extends ChangeNotifier {
         // Bozuk kayıt: varsayılanlarla devam.
       }
     }
+    Speech.rateIndex = s.speechRate;
     return s;
   }
 
@@ -99,6 +111,11 @@ class AppState extends ChangeNotifier {
         'level': level,
         'avatar': avatar.toJson(),
         'autoSpeak': autoSpeak,
+        'speechRate': speechRate,
+        'penSize': penSize,
+        'background': background,
+        'hideLearned': hideLearned,
+        'gridTile': gridTile,
         'cards': cards.map((k, v) => MapEntry(k, v.toJson())),
         'writing': writing.map((k, v) => MapEntry(k, v.toJson())),
         'recent': recent,
@@ -110,6 +127,7 @@ class AppState extends ChangeNotifier {
 
   void update(void Function(AppState s) fn) {
     fn(this);
+    Speech.rateIndex = speechRate;
     _save();
     notifyListeners();
   }

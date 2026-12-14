@@ -8,6 +8,9 @@ class Speech {
   static final FlutterTts _tts = FlutterTts();
   static bool? _available;
   static bool _warned = false;
+  static int rateIndex = 1;
+  static const rateNames = ['Çok yavaş', 'Yavaş', 'Normal'];
+  static const _rates = [0.24, 0.32, 0.44];
 
   static Future<bool> _init() async {
     if (_available != null) return _available!;
@@ -22,7 +25,8 @@ class Speech {
   }
 
   /// [context] verilirse ve cihazda Japonca ses yoksa nasıl kurulacağını bir kez söyler.
-  static Future<void> say(String text, {BuildContext? context, double rate = 0.42}) async {
+  static Future<void> say(String text, {BuildContext? context}) async {
+    final rate = _rates[rateIndex.clamp(0, _rates.length - 1).toInt()];
     final ok = await _init();
     if (!ok) {
       if (context != null && context.mounted && !_warned) {
