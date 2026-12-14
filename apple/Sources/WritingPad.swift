@@ -15,8 +15,6 @@ final class PadModel: ObservableObject {
     @Published var complete = false
     private(set) var shapes: [StrokeShape] = []
     weak var canvas: PKCanvasView?
-    /// Kabul edilen çizginin en az kalınlığı (nokta).
-    var minWidth: CGFloat = 20
     private var busy = false
 
     var total: Int { shapes.count }
@@ -60,17 +58,6 @@ final class PadModel: ObservableObject {
         busy = false
     }
 
-    private func thicken(_ stroke: PKStroke) -> PKStroke {
-        let path = stroke.path
-        let target = minWidth
-        let pts = path.map { p -> PKStrokePoint in
-            let w = max(p.size.width, target * 0.7 + p.size.width * 0.3)
-            return PKStrokePoint(location: p.location, timeOffset: p.timeOffset, size: CGSize(width: w, height: w),
-                                 opacity: p.opacity, force: p.force, azimuth: p.azimuth, altitude: p.altitude)
-        }
-        return PKStroke(ink: stroke.ink, path: PKStrokePath(controlPoints: pts, creationDate: path.creationDate), transform: stroke.transform, mask: stroke.mask)
-    }
-
     /// PencilKit yeni bir çizgi eklediğinde: sırası, yönü ve biçimi denetlenir.
     func handle(_ cv: PKCanvasView) {
         guard !busy else { return }
@@ -91,8 +78,7 @@ final class PadModel: ObservableObject {
             accepted += 1
             miss = nil
             hint = false
-            // Hafif basılan kalem çizgisi ince kalmasın: kabul edilen çizgi kalınlaştırılır.
-            setStrokes(Array(strokes.prefix(accepted - 1)) + [thicken(last)])
+            trim()
             if accepted == shapes.count { complete = true }
         } else {
             mistakes += 1
@@ -124,14 +110,12 @@ struct PencilCanvas: UIViewRepresentable {
         cv.delegate = context.coordinator
         cv.tool = PencilCanvas.tool(ink, width)
         pad.canvas = cv
-        pad.minWidth = width
         return cv
     }
 
     func updateUIView(_ cv: PKCanvasView, context: Context) {
         cv.tool = PencilCanvas.tool(ink, width)
         pad.canvas = cv
-        pad.minWidth = width
     }
 
     /// Kalem genişliği aracın sınırını aşarsa daha geniş çizebilen mürekkebe geçilir.

@@ -125,8 +125,9 @@ jobs:
             base64 -i "$name.jpg" | fold -w 4000
             echo "SHOT-END $name"
           }
-          shot today -demo
-          shot write -demo -tab write
-          shot profile -demo -profile
-          shot avatars -demo -profile -avatars
-          shot night -demo -theme night
+          shot levels -demo -tab levels -hide -tile 110
+          shot bg-sea -demo -bg sea
+          shot bg-bamboo -demo -bg bamboo -theme matcha
+          shot bg-sakura -demo -bg sakura -theme sakura
+          shot bg-torii -demo -bg torii -theme night
+          shot bg-plain -demo -bg plain -tab review

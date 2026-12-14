@@ -21,7 +21,7 @@ struct KanjiLesson: View {
                         .background(th.paper, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
                         .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(th.line, lineWidth: 1))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.hit)
                 .accessibilityLabel("\(k.c) yazılış animasyonunu oynat")
                 VStack(alignment: .leading, spacing: 8) {
                     Kicker(text: "N\(k.lv) · \(k.st) çizgi")
@@ -55,7 +55,7 @@ struct KanjiLesson: View {
                             .frame(minHeight: 48)
                             .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.hit)
                         if w.id != words.last?.id { Divider() }
                     }
                 }
@@ -221,7 +221,7 @@ struct WriteView: View {
                     }
                     .frame(minHeight: 44).contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.hit)
             }
         }
         .foregroundStyle(th.ink)
@@ -243,7 +243,7 @@ struct WriteView: View {
                         .background(mode == m ? th.sel : Color.clear, in: Capsule())
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.hit)
                 .accessibilityAddTraits(mode == m ? .isSelected : [])
             }
         }
@@ -286,7 +286,7 @@ struct WriteView: View {
         Button(action: action) {
             Image(systemName: icon).font(.system(size: 19, weight: .medium)).foregroundStyle(th.ink).frame(width: 48, height: 48).contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.hit)
         .accessibilityLabel(label)
     }
 
@@ -306,7 +306,7 @@ struct WriteView: View {
                     }
                 }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.hit)
             .accessibilityLabel("\(item.c)\(item.reason.map { ", " + $0.rawValue } ?? "")")
             .accessibilityAddTraits(i == idx ? .isSelected : [])
         }

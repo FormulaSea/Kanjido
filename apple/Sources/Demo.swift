@@ -16,6 +16,9 @@ enum Demo {
         s.name = "Kerem"
         s.themeId = value("-theme") ?? "ivory"
         s.avatar = AvatarChoice(kind: "fuji", kanji: "道", tint: "shu")
+        s.background = value("-bg") ?? "mountain"
+        s.hideLearned = has("-hide")
+        if let t = value("-tile"), let v = Double(t) { s.gridTile = v }
         let now = Date()
         let first = Planner.nextNew([], 5, 9)
         for (i, c) in first.enumerated() {

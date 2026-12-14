@@ -112,7 +112,7 @@ struct ReviewDeck: View {
                             }
                             .frame(minHeight: 44)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.hit)
                     }
                     if let sentence {
                         Ruby(segs: sentence.s, size: 19, highlight: c)
@@ -154,7 +154,7 @@ struct ReviewDeck: View {
             .frame(height: 62)
             .glass(in: RoundedRectangle(cornerRadius: 22, style: .continuous), tint: m == .good ? th.accent : nil, interactive: true)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.hit)
     }
 }
 
@@ -327,7 +327,7 @@ struct QuizRunner: View {
             }
             .opacity(answered && !correct && !wrong ? 0.55 : 1)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.hit)
         .disabled(answered)
         .accessibilityLabel(o + (correct ? ", doğru" : (wrong ? ", yanlış" : "")))
     }

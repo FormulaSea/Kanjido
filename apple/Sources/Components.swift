@@ -107,9 +107,14 @@ struct Scenery: View {
     var showPath = true
     var progress: Double = 0
     var level: Int = 5
+    var style = "mountain"
 
     var body: some View {
         Canvas { ctx, size in
+            if style != "mountain" {
+                Backdrops.draw(style, &ctx, size, p, accent)
+                return
+            }
             let w = size.width, h = size.height
             let base = h * 0.68
             let rise = min(h * 0.38, 330)
@@ -373,7 +378,7 @@ struct Readings: View {
             .frame(height: big ? 44 : 40)
             .background(main ? th.accent : th.sel, in: Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.hit)
         .accessibilityLabel("\(r), dinle")
     }
 
@@ -392,7 +397,7 @@ struct Readings: View {
                     .frame(width: big ? 44 : 40, height: big ? 44 : 40)
                     .background(th.accent, in: Circle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.hit)
             .accessibilityLabel("\(k.c) okunuşunu dinle: \(primary)")
             if !kun.contains(primary) && !on.contains(primary) { chip("", primary, true, th) }
             ForEach(kun, id: \.self) { r in chip("訓", r, r == primary, th) }

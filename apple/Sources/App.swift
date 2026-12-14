@@ -34,7 +34,7 @@ struct RootView: View {
         return ZStack {
             th.p.bg.ignoresSafeArea()
             Scenery(p: th.p, accent: th.accent, showPath: nav.tab == .today && store.onboarded,
-                    progress: progress, level: store.s.level)
+                    progress: progress, level: store.s.level, style: store.s.background)
                 .opacity(nav.tab == .today || !store.onboarded ? 1 : 0.55)
                 .ignoresSafeArea()
             if !store.onboarded {
@@ -133,7 +133,7 @@ struct Sidebar: View {
                     .background(sel ? th.sel : Color.clear, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.hit)
                 .accessibilityAddTraits(sel ? .isSelected : [])
             }
             Spacer()
@@ -153,7 +153,7 @@ struct Sidebar: View {
                 .background(th.sel.opacity(0.6), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.hit)
             .accessibilityLabel("Profil ve ayarlar")
         }
         .foregroundStyle(th.ink)
@@ -186,7 +186,7 @@ struct TabBar: View {
                     .background(sel ? th.sel : Color.clear, in: Capsule())
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.hit)
                 .accessibilityAddTraits(sel ? .isSelected : [])
             }
         }

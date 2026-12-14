@@ -92,7 +92,7 @@ struct TodayView: View {
                 .padding(18)
                 .glassCard(26)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.hit)
             Button { nav.writeChars = nil; nav.tab = .write } label: {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Yazılış").font(.system(size: 13, weight: .medium)).foregroundStyle(th.muted)
@@ -103,7 +103,7 @@ struct TodayView: View {
                 .padding(18)
                 .glassCard(26)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.hit)
         }
         .foregroundStyle(th.ink)
     }
@@ -129,7 +129,7 @@ struct TodayView: View {
                     }
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.hit)
                 .accessibilityLabel("\(k.c), \(k.meaning). Kanji detayı")
                 Readings(k: k, maxKun: 2, maxOn: 2)
                 if let sentence {
@@ -150,6 +150,7 @@ struct LevelsView: View {
     @EnvironmentObject var nav: Nav
     @State private var lv: Int? = nil
     @State private var quizLevel: CharID? = nil
+    @GestureState private var pinch: CGFloat = 1
 
     var body: some View {
         let th = store.theme
@@ -182,29 +183,76 @@ struct LevelsView: View {
                     legend("Tekrarda", th.warn, true)
                     legend("Yeni", th.muted, false)
                 }
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 68), spacing: 8)], spacing: 8) {
-                    ForEach(list, id: \.c) { k in
+                gridControls(th, hidden: store.s.hideLearned ? learned : 0)
+                let tile = CGFloat(min(160, max(44, store.s.gridTile * Double(pinch))))
+                let shown = store.s.hideLearned ? list.filter { store.status($0.c) != .learned } : list
+                if shown.isEmpty {
+                    Text("Bu seviyedeki bütün kanjileri öğrendin.").font(.system(size: 15)).foregroundStyle(th.muted).padding(.vertical, 20)
+                }
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: tile), spacing: 8)], spacing: 8) {
+                    ForEach(shown, id: \.c) { k in
                         Button { nav.detail = CharID(id: k.c) } label: {
                             VStack(spacing: 1) {
-                                Text(k.c).font(.kanji(30))
-                                Text(k.shortMeaning).font(.system(size: 10.5)).foregroundStyle(th.muted).lineLimit(1)
+                                Text(k.c).font(.kanji(tile * 0.44))
+                                if tile >= 58 {
+                                    Text(k.shortMeaning).font(.system(size: min(14, tile * 0.155))).foregroundStyle(th.muted).lineLimit(1)
+                                }
                             }
-                            .frame(maxWidth: .infinity).frame(height: 72)
-                            .background(th.paper.opacity(0.85), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            .frame(maxWidth: .infinity).frame(height: tile * 1.06)
+                            .background(th.paper.opacity(0.85), in: RoundedRectangle(cornerRadius: tile * 0.2, style: .continuous))
                             .overlay(alignment: .topTrailing) { dot(store.status(k.c), th).padding(7) }
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.hit)
                         .accessibilityLabel("\(k.c), \(k.meaning)")
                     }
                 }
             }
             .padding(20)
             .glassCard(30)
+            .simultaneousGesture(
+                MagnifyGesture()
+                    .updating($pinch) { v, state, _ in state = v.magnification }
+                    .onEnded { v in store.s.gridTile = Double(min(160, max(44, CGFloat(store.s.gridTile) * v.magnification))) }
+            )
         }
         .onAppear { if Demo.has("-quiz") { quizLevel = CharID(id: "5") } }
         .sheet(item: $quizLevel) { item in
             QuizSheet(level: Int(item.id) ?? 5).environmentObject(store).environmentObject(nav)
         }
+    }
+
+    private func gridControls(_ th: Theme, hidden: Int) -> some View {
+        HStack(spacing: 10) {
+            Button {
+                store.s.hideLearned.toggle()
+            } label: {
+                Label(store.s.hideLearned ? "Öğrenilenler gizli (\(hidden))" : "Öğrenilenleri gizle",
+                      systemImage: store.s.hideLearned ? "eye.slash" : "eye")
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(store.s.hideLearned ? Color.white : th.ink)
+                    .padding(.horizontal, 14).frame(height: 40)
+                    .background(store.s.hideLearned ? th.accent : th.ink.opacity(0.07), in: Capsule())
+            }
+            .buttonStyle(.hit)
+            .accessibilityAddTraits(store.s.hideLearned ? .isSelected : [])
+            Spacer()
+            Text("Kare").font(.system(size: 13)).foregroundStyle(th.muted)
+            Button { store.s.gridTile = max(44, store.s.gridTile - 12) } label: {
+                Image(systemName: "minus.magnifyingglass").font(.system(size: 17)).frame(width: 44, height: 40)
+                    .background(th.ink.opacity(0.07), in: Capsule())
+            }
+            .buttonStyle(.hit)
+            .disabled(store.s.gridTile <= 44)
+            .accessibilityLabel("Kareleri küçült")
+            Button { store.s.gridTile = min(160, store.s.gridTile + 12) } label: {
+                Image(systemName: "plus.magnifyingglass").font(.system(size: 17)).frame(width: 44, height: 40)
+                    .background(th.ink.opacity(0.07), in: Capsule())
+            }
+            .buttonStyle(.hit)
+            .disabled(store.s.gridTile >= 160)
+            .accessibilityLabel("Kareleri büyüt")
+        }
+        .foregroundStyle(th.ink)
     }
 
     private func legend(_ label: String, _ color: Color, _ filled: Bool) -> some View {

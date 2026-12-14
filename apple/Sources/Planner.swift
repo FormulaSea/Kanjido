@@ -54,10 +54,11 @@ enum Planner {
     static func newCountToday(dailyNew: Int, due: Int, recent: [Int]) -> (Int, String?) {
         var n = dailyNew
         var note: String? = nil
-        if due >= 40 {
+        let stop = max(40, dailyNew * 8), slow = max(20, dailyNew * 4)
+        if due >= stop {
             n = 0
             note = "\(due) tekrar birikmiş: bugün yeni kanji yok, önce tekrar."
-        } else if due >= 20 {
+        } else if due >= slow {
             n = (dailyNew + 1) / 2
             note = "\(due) tekrar birikmiş: yeni kanji \(n) ile sınırlandı."
         }

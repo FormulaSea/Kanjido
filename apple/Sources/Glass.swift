@@ -14,6 +14,7 @@ extension View {
     func glass<S: Shape>(in shape: S, tint: Color? = nil, interactive: Bool = false) -> some View {
         if #available(iOS 26.0, *) {
             self.glassEffect(makeGlass(tint: tint, interactive: interactive), in: shape)
+                .contentShape(shape)
         } else {
             self
                 .background {
@@ -24,6 +25,7 @@ extension View {
                 }
                 .overlay(shape.stroke(Color.white.opacity(0.28), lineWidth: 1))
                 .shadow(color: .black.opacity(0.12), radius: 16, y: 8)
+                .contentShape(shape)
         }
     }
 
@@ -62,6 +64,7 @@ struct TintButtonStyle: ButtonStyle {
             .frame(height: big ? 54 : 46)
             .frame(maxWidth: expand ? .infinity : nil)
             .glassCapsule(tint: color, interactive: true)
+            .contentShape(Capsule())
             .opacity(configuration.isPressed ? 0.75 : 1)
     }
 }
@@ -79,8 +82,22 @@ struct GlassButtonStyle: ButtonStyle {
             .frame(height: big ? 54 : 46)
             .frame(maxWidth: expand ? .infinity : nil)
             .glassCapsule(interactive: true)
+            .contentShape(Capsule())
             .opacity(configuration.isPressed ? 0.75 : 1)
     }
+}
+
+/// Düz düğme: etiketin bütün alanı dokunulabilir (yalnızca yazının üstü değil).
+struct HitButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .contentShape(Rectangle())
+            .opacity(configuration.isPressed ? 0.7 : 1)
+    }
+}
+
+extension ButtonStyle where Self == HitButtonStyle {
+    static var hit: HitButtonStyle { HitButtonStyle() }
 }
 
 /// Yuvarlak cam simge düğmesi.
@@ -97,8 +114,9 @@ struct IconGlassButton: View {
                 .foregroundStyle(ink)
                 .frame(width: size, height: size)
                 .glass(in: Circle(), interactive: true)
+                .contentShape(Circle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.hit)
         .accessibilityLabel(label)
     }
 }

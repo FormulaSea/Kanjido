@@ -38,6 +38,9 @@ struct Saved: Codable {
     var speechRate = 1 // 0 çok yavaş, 1 yavaş, 2 normal
     var penSize = 1 // 0 ince, 1 orta, 2 kalın
     var avatar = AvatarChoice()
+    var background = "mountain"
+    var hideLearned = false
+    var gridTile: Double = 68
     var cards: [String: SrsCard] = [:]
     var writing: [String: SrsCard] = [:]
     var recent: [Int] = []
@@ -45,7 +48,7 @@ struct Saved: Codable {
     var session: SessionData? = nil
 
     enum CodingKeys: String, CodingKey {
-        case name, themeId, accent, dailyNew, furigana, level, autoSpeak, speechRate, penSize, avatar, cards, writing, recent, days, session
+        case name, themeId, accent, dailyNew, furigana, level, autoSpeak, speechRate, penSize, avatar, background, hideLearned, gridTile, cards, writing, recent, days, session
     }
 
     init() {}
@@ -63,6 +66,9 @@ struct Saved: Codable {
         speechRate = try c.decodeIfPresent(Int.self, forKey: .speechRate) ?? speechRate
         penSize = try c.decodeIfPresent(Int.self, forKey: .penSize) ?? penSize
         avatar = (try? c.decodeIfPresent(AvatarChoice.self, forKey: .avatar)) ?? avatar
+        background = try c.decodeIfPresent(String.self, forKey: .background) ?? background
+        hideLearned = try c.decodeIfPresent(Bool.self, forKey: .hideLearned) ?? hideLearned
+        gridTile = try c.decodeIfPresent(Double.self, forKey: .gridTile) ?? gridTile
         cards = (try? c.decodeIfPresent([String: SrsCard].self, forKey: .cards)) ?? cards
         writing = (try? c.decodeIfPresent([String: SrsCard].self, forKey: .writing)) ?? writing
         recent = (try? c.decodeIfPresent([Int].self, forKey: .recent)) ?? recent

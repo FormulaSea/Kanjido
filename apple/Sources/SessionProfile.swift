@@ -37,7 +37,7 @@ struct SessionView: View {
         let th = store.theme
         ZStack {
             th.p.bg.ignoresSafeArea()
-            Scenery(p: th.p, accent: th.accent, showPath: false).opacity(0.7).ignoresSafeArea()
+            Scenery(p: th.p, accent: th.accent, showPath: false, style: store.s.background).opacity(0.7).ignoresSafeArea()
             VStack(spacing: 0) {
                 header(th)
                 ScrollView {
@@ -279,7 +279,7 @@ struct ProfileView: View {
                                         .overlay(Circle().stroke(th.p.bg, lineWidth: 2))
                                 }
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.hit)
                         .accessibilityLabel("Profil resmini değiştir")
                         VStack(alignment: .leading, spacing: 4) {
                             Button {
@@ -291,7 +291,7 @@ struct ProfileView: View {
                                     Image(systemName: "pencil").font(.system(size: 14)).foregroundStyle(th.muted)
                                 }
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.hit)
                             .accessibilityLabel("Adını değiştir: \(store.s.name)")
                             Text("N\(store.s.level) · \(levelName(store.s.level))").font(.system(size: 14)).foregroundStyle(th.muted)
                         }
@@ -307,6 +307,33 @@ struct ProfileView: View {
                     }
                     Heatmap(days: store.s.days).padding(.vertical, 4)
                 }
+                Section("Arka plan") {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 10)], spacing: 10) {
+                        ForEach(backdrops) { b in
+                            let sel = store.s.background == b.id
+                            Button { store.s.background = b.id } label: {
+                                ZStack(alignment: .bottomLeading) {
+                                    Scenery(p: th.p, accent: th.accent, showPath: false, style: b.id)
+                                    HStack(spacing: 5) {
+                                        Text(b.name).font(.system(size: 13, weight: .semibold))
+                                        Text(b.jp).font(.mincho(11)).opacity(0.75)
+                                    }
+                                    .foregroundStyle(th.ink)
+                                    .padding(.horizontal, 9).frame(height: 26)
+                                    .background(th.paper.opacity(0.85), in: Capsule())
+                                    .padding(7)
+                                }
+                                .frame(height: 96)
+                                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(sel ? th.accent : th.line, lineWidth: sel ? 3 : 1))
+                            }
+                            .buttonStyle(.hit)
+                            .accessibilityLabel("\(b.name) arka planı")
+                            .accessibilityAddTraits(sel ? .isSelected : [])
+                        }
+                    }
+                    .padding(.vertical, 4)
+                }
                 Section("Tema") {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 78), spacing: 10)], spacing: 10) {
                         ForEach(themes) { p in
@@ -321,7 +348,7 @@ struct ProfileView: View {
                                 .background(LinearGradient(colors: [p.sky1, p.sky2], startPoint: .top, endPoint: .bottom), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                                 .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(sel ? th.accent : p.line, lineWidth: sel ? 2.5 : 1))
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.hit)
                             .accessibilityLabel("\(p.name) teması")
                             .accessibilityAddTraits(sel ? .isSelected : [])
                         }
@@ -337,7 +364,7 @@ struct ProfileView: View {
                                         .padding(4)
                                         .overlay(Circle().stroke(i == store.s.accent ? th.ink : Color.clear, lineWidth: 2))
                                 }
-                                .buttonStyle(.plain)
+                                .buttonStyle(.hit)
                                 .accessibilityLabel(a.name)
                                 .accessibilityAddTraits(i == store.s.accent ? .isSelected : [])
                             }
@@ -345,10 +372,28 @@ struct ProfileView: View {
                     }
                 }
                 Section("Çalışma") {
-                    Picker("Günlük yeni kanji", selection: $store.s.dailyNew) {
-                        Text("3").tag(3)
-                        Text("5").tag(5)
-                        Text("10").tag(10)
+                    Stepper(value: $store.s.dailyNew, in: 1...50) {
+                        HStack {
+                            Text("Günlük yeni kanji")
+                            Spacer()
+                            Text("\(store.s.dailyNew)").font(.system(size: 17, weight: .semibold, design: .rounded)).foregroundStyle(th.accent)
+                        }
+                    }
+                    HStack(spacing: 8) {
+                        ForEach([3, 5, 10, 15, 20, 30], id: \.self) { n in
+                            Button { store.s.dailyNew = n } label: {
+                                Text("\(n)").font(.system(size: 14, weight: store.s.dailyNew == n ? .semibold : .regular))
+                                    .foregroundStyle(store.s.dailyNew == n ? Color.white : th.ink)
+                                    .frame(maxWidth: .infinity).frame(height: 36)
+                                    .background(store.s.dailyNew == n ? th.accent : th.ink.opacity(0.07), in: Capsule())
+                            }
+                            .buttonStyle(.hit)
+                            .accessibilityAddTraits(store.s.dailyNew == n ? .isSelected : [])
+                        }
+                    }
+                    if store.s.dailyNew > 10 {
+                        Text("Günde \(store.s.dailyNew) yeni kanji, birkaç hafta içinde her gün yüzlerce tekrar demek. Tekrar birikirse uygulama yeni kanji sayısını kendiliğinden azaltır.")
+                            .font(.footnote).foregroundStyle(th.muted)
                     }
                     Picker("Çalışılan seviye", selection: $store.s.level) {
                         ForEach(levels, id: \.lv) { l in Text("N\(l.lv) · \(l.name)").tag(l.lv) }
@@ -494,7 +539,7 @@ struct AvatarPickerView: View {
                                     .background(th.paper, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                                     .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(sel ? th.accent : th.line, lineWidth: sel ? 2.5 : 1))
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.hit)
                             .accessibilityAddTraits(sel ? .isSelected : [])
                         }
                     }
@@ -510,7 +555,7 @@ struct AvatarPickerView: View {
                                     .frame(width: 34, height: 34).padding(4)
                                     .overlay(Circle().stroke(sel ? th.ink : Color.clear, lineWidth: 2))
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.hit)
                             .accessibilityLabel(item.1.name)
                             .accessibilityAddTraits(sel ? .isSelected : [])
                         }
@@ -550,7 +595,7 @@ struct AvatarPickerView: View {
                         Text(info.short).font(.system(size: 12, weight: sel ? .semibold : .regular)).foregroundStyle(sel ? th.ink : th.muted)
                     }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.hit)
                 .accessibilityLabel(info.name)
                 .accessibilityAddTraits(sel ? .isSelected : [])
             }
@@ -612,6 +657,7 @@ struct WelcomeView: View {
                         Text("3 · rahat").tag(3)
                         Text("5 · dengeli").tag(5)
                         Text("10 · yoğun").tag(10)
+                        Text("20 · çok yoğun").tag(20)
                     }
                     .pickerStyle(.segmented)
                 }
