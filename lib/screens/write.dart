@@ -574,12 +574,12 @@ class _WriteScreenState extends State<WriteScreen> {
       ),
       const SizedBox(height: 14),
       _toolbar(t),
-      const SizedBox(height: 18),
+      SizedBox(height: 18 + MediaQuery.paddingOf(context).bottom),
     ]);
   }
 
   Widget _narrow(Kanji k, WriteReason? reason, Kt t) {
-    return ListView(padding: const EdgeInsets.all(16), children: [
+    return ListView(padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + MediaQuery.paddingOf(context).bottom), children: [
       Center(child: _modeBar(t)),
       const SizedBox(height: 14),
       _info(k, reason, t),

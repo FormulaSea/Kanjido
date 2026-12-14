@@ -5,13 +5,16 @@ import 'package:flutter/material.dart';
 import '../state.dart';
 import '../theme.dart';
 
-/// Cam yüzey, üstte ince parlak kenar (iOS Liquid Glass karşılığı).
-/// [blur] yalnızca sabit duran parçalarda (sekme çubuğu, kenar menüsü) açılır:
-/// kaydırılan içerikte arka planı her karede yeniden bulanıklaştırmak titreme yapar,
-/// orada buzlu, daha az saydam bir dolgu kullanılır.
+/// Cam yüzey, üstte ince parlak kenar (iOS Liquid Glass karşılığı), arkası bulanık.
+///
+/// Kaydırılan kartlar [BackdropFilter.grouped] kullanır: sayfadaki bütün kartlar arka planın
+/// tek bir kopyasını paylaşır, böylece her kart her karede ayrı ayrı okuma yapmaz (titreme ve
+/// takılmanın kaynağı buydu). Sabit duran parçalar ([floating]: sekme çubuğu, kenar menüsü,
+/// ders adımı) kendi bulanıklığını yapar ki altından geçen kartları da bulanık göstersin.
+/// Camın içindeki cam bulanıklaştırmaz, yalnızca dolgu çizer.
 class Glass extends StatelessWidget {
-  const Glass({super.key, required this.child, this.radius = 30, this.padding, this.tint, this.stadium = false, this.shadow = true, this.blur = false});
-  final bool blur;
+  const Glass({super.key, required this.child, this.radius = 30, this.padding, this.tint, this.stadium = false, this.shadow = true, this.floating = false, this.blur = true});
+  final bool floating, blur;
   final Widget child;
   final double radius;
   final EdgeInsetsGeometry? padding;
@@ -19,50 +22,78 @@ class Glass extends StatelessWidget {
   final bool stadium;
   final bool shadow;
 
+  static final _filter = ImageFilter.blur(sigmaX: 24, sigmaY: 24);
+
   @override
   Widget build(BuildContext context) {
     final t = AppScope.of(context).t;
     final dark = t.p.dark;
     final r = stadium ? BorderRadius.circular(999) : BorderRadius.circular(radius);
-    final fill = tint ?? (blur ? (dark ? const Color(0x6622242C) : const Color(0x80FFFFFF)) : (dark ? const Color(0xC0202229) : const Color(0xC8FFFFFF)));
+    final nested = context.dependOnInheritedWidgetOfExactType<_InGlass>() != null;
+    final grouped = !floating && BackdropGroup.of(context) != null;
+    final blurs = blur && !nested && (floating || grouped);
+    final fill = tint ??
+        (blurs
+            ? (dark ? const Color(0x7A202229) : const Color(0x8CFFFFFF))
+            : nested
+                ? (dark ? const Color(0x14FFFFFF) : const Color(0x66FFFFFF))
+                : (dark ? const Color(0xC0202229) : const Color(0xC8FFFFFF)));
+    Widget surface = DecoratedBox(
+      // Not: BoxDecoration'da gradyan rengi örter; dolgu ayrı katmanda.
+      decoration: BoxDecoration(borderRadius: r, color: fill),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: r,
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              Colors.white.withValues(alpha: tint != null ? 0.18 : (dark ? 0.10 : 0.35)),
+              Colors.white.withValues(alpha: 0),
+              Colors.white.withValues(alpha: 0),
+              Colors.white.withValues(alpha: tint != null ? 0.06 : (dark ? 0.04 : 0.15)),
+            ],
+            stops: const [0, 0.35, 0.7, 1],
+          ),
+          border: Border.all(color: Colors.white.withValues(alpha: tint != null ? 0.30 : (dark ? 0.16 : 0.75)), width: 1),
+        ),
+        child: _InGlass(child: padding == null ? child : Padding(padding: padding!, child: child)),
+      ),
+    );
+    if (blurs) {
+      surface = ClipRRect(
+        borderRadius: r,
+        child: grouped ? BackdropFilter.grouped(filter: _filter, child: surface) : BackdropFilter(filter: _filter, child: surface),
+      );
+    }
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: r,
-        boxShadow: shadow ? [BoxShadow(color: Colors.black.withValues(alpha: dark ? 0.32 : 0.10), blurRadius: 28, offset: const Offset(0, 12))] : null,
+        boxShadow: shadow && !nested ? [BoxShadow(color: Colors.black.withValues(alpha: dark ? 0.28 : 0.08), blurRadius: 24, offset: const Offset(0, 10))] : null,
       ),
-      child: ClipRRect(
-        borderRadius: r,
-        child: _maybeBlur(
-          blur,
-          // Not: BoxDecoration'da gradyan rengi örter; dolgu ayrı katmanda.
-          DecoratedBox(
-            decoration: BoxDecoration(borderRadius: r, color: fill),
-            child: DecoratedBox(
-            decoration: BoxDecoration(
-              borderRadius: r,
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  Colors.white.withValues(alpha: tint != null ? 0.18 : (dark ? 0.10 : 0.35)),
-                  Colors.white.withValues(alpha: 0),
-                  Colors.white.withValues(alpha: 0),
-                  Colors.white.withValues(alpha: tint != null ? 0.06 : (dark ? 0.04 : 0.15)),
-                ],
-                stops: const [0, 0.35, 0.7, 1],
-              ),
-              border: Border.all(color: Colors.white.withValues(alpha: tint != null ? 0.30 : (dark ? 0.16 : 0.75)), width: 1),
-            ),
-            child: padding == null ? child : Padding(padding: padding!, child: child),
-          ),
-          ),
-        ),
-      ),
+      child: surface,
     );
   }
+}
 
-  static Widget _maybeBlur(bool on, Widget child) =>
-      on ? BackdropFilter(filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22), child: child) : child;
+/// Bir sayfanın kartlarının paylaştığı bulanık arka plan grubu (anahtarı sabit kalır).
+class GlassGroup extends StatefulWidget {
+  const GlassGroup({super.key, required this.child});
+  final Widget child;
+  @override
+  State<GlassGroup> createState() => _GlassGroupState();
+}
+
+class _GlassGroupState extends State<GlassGroup> {
+  final _key = BackdropKey();
+  @override
+  Widget build(BuildContext context) => BackdropGroup(backdropKey: _key, child: widget.child);
+}
+
+class _InGlass extends InheritedWidget {
+  const _InGlass({required super.child});
+  @override
+  bool updateShouldNotify(_InGlass oldWidget) => false;
 }
 
 /// Dokunma alanının tamamı etkin olan sade düğme.

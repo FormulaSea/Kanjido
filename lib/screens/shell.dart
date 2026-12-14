@@ -60,7 +60,7 @@ class RootView extends StatelessWidget {
                 child: Scenery(t: t, style: app.background, showPath: tab == AppTab.today && app.onboarded, progress: progress, level: app.level),
               ),
             ),
-            Positioned.fill(child: app.onboarded ? const Shell() : const WelcomeScreen()),
+            Positioned.fill(child: GlassGroup(child: app.onboarded ? const Shell() : const WelcomeScreen())),
           ]),
         );
       },
@@ -112,9 +112,18 @@ class _ShellState extends State<Shell> {
             Expanded(child: body),
           ]);
         }
-        return Column(children: [
-          Expanded(child: body),
-          SafeArea(top: false, child: Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 6), child: TabBarGlass(key: ValueKey(tab)))),
+        // İçerik çubuğun altından akar; çubuk yüzer. Kaydırılan sayfalar son öğeyi
+        // çubuğun üstünde bırakmak için alt boşluğu MediaQuery'den alır.
+        final mq = MediaQuery.of(context);
+        final safe = mq.padding.bottom;
+        return Stack(children: [
+          Positioned.fill(
+            child: MediaQuery(
+              data: mq.copyWith(padding: mq.padding.copyWith(bottom: safe + TabBarGlass.height + 6 + 10)),
+              child: body,
+            ),
+          ),
+          Positioned(left: 16, right: 16, bottom: safe + 6, child: TabBarGlass(key: ValueKey(tab))),
         ]);
       },
     );
@@ -133,7 +142,7 @@ class Sidebar extends StatelessWidget {
       width: 240,
       child: Glass(
         radius: 32,
-        blur: true,
+        floating: true,
         padding: const EdgeInsets.fromLTRB(12, 18, 12, 18),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Padding(
@@ -196,13 +205,14 @@ class Sidebar extends StatelessWidget {
 /// Telefon: yüzen cam sekme çubuğu.
 class TabBarGlass extends StatelessWidget {
   const TabBarGlass({super.key});
+  static const height = 64.0;
 
   @override
   Widget build(BuildContext context) {
     final t = AppScope.of(context).t;
     return Glass(
       stadium: true,
-      blur: true,
+      floating: true,
       padding: const EdgeInsets.all(6),
       child: Row(children: [
         for (final tab in AppTab.values)

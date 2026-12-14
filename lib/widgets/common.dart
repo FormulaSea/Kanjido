@@ -8,7 +8,8 @@ import 'glass.dart';
 /// Kenar menülü (tablet) düzen için yeterli genişlik.
 bool isWide(BuildContext context) => MediaQuery.sizeOf(context).width >= 1000;
 
-PageRoute<T> route<T>(Widget page, {bool fullscreen = false}) => MaterialPageRoute<T>(builder: (_) => page, fullscreenDialog: fullscreen);
+PageRoute<T> route<T>(Widget page, {bool fullscreen = false}) =>
+    MaterialPageRoute<T>(builder: (_) => GlassGroup(child: page), fullscreenDialog: fullscreen);
 
 /// 道 logosu, köşesinde vurgu rengi kıvrımı.
 class LogoMark extends StatelessWidget {
@@ -138,7 +139,7 @@ class Screen extends StatelessWidget {
         final hpad = wide ? 28.0 : 16.0;
         final side = c.maxWidth > maxWidth + hpad * 2 ? (c.maxWidth - maxWidth) / 2 : hpad;
         return ListView(
-          padding: EdgeInsets.fromLTRB(side, wide ? 24 : 8, side, bottomPad),
+          padding: EdgeInsets.fromLTRB(side, wide ? 24 : 8, side, bottomPad + MediaQuery.paddingOf(context).bottom),
           children: [
             Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Expanded(

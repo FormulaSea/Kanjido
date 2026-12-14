@@ -4,7 +4,7 @@
 // content/ klasöründeki elle yazılmış Türkçe anlamlar, kelimeler ve cümleler.
 // Çıktı: src/data/generated/*.json
 //
-// Kullanım: node scripts/build-data.mjs [--strokes=5,4]   (çizgi verisi indirilecek seviyeler)
+// Kullanım: node scripts/build-data.mjs [--strokes=5,4,3,2,1]   (çizgi verisi indirilecek seviyeler)
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -17,7 +17,7 @@ const KANJI_DATA_URL = 'https://raw.githubusercontent.com/davidluzgouveia/kanji-
 const KANJIVG_URL = (hex) => `https://raw.githubusercontent.com/KanjiVG/kanjivg/master/kanji/${hex}.svg`;
 
 const arg = process.argv.find((a) => a.startsWith('--strokes='));
-const STROKE_LEVELS = (arg ? arg.split('=')[1] : '5,4').split(',').map(Number);
+const STROKE_LEVELS = (arg ? arg.split('=')[1] : '5,4,3,2,1').split(',').map(Number);
 
 fs.mkdirSync(CACHE, { recursive: true });
 fs.mkdirSync(path.join(CACHE, 'kanjivg'), { recursive: true });
