@@ -81,19 +81,20 @@ class _LevelsScreenState extends State<LevelsScreen> {
           ),
         );
 
-    return Screen(
+    // İki parmakla büyütme bütün sayfada; ızgara tembel çizilir (N1'de 1232 kanji).
+    return Listener(
+      onPointerDown: _down,
+      onPointerMove: _move,
+      onPointerUp: _up,
+      onPointerCancel: _up,
+      child: Screen(
       title: 'Seviyeler',
       jp: '漢字表',
       maxWidth: 1000,
       onProfile: () => Nav.profile(context),
       children: [
         Segments<int>(value: level, glass: true, onChanged: (v) => setState(() => _lv = v), options: [for (final l in levels) (l.lv, 'N${l.lv}')]),
-        Listener(
-          onPointerDown: _down,
-          onPointerMove: _move,
-          onPointerUp: _up,
-          onPointerCancel: _up,
-          child: Glass(
+        Glass(
             radius: 30,
             padding: const EdgeInsets.all(20),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -132,15 +133,15 @@ class _LevelsScreenState extends State<LevelsScreen> {
                   zoom(Icons.zoom_in, 'Kareleri büyüt', app.gridTile >= 160 ? null : () => app.update((s) => s.gridTile = (s.gridTile + 12).clamp(44.0, 160.0).toDouble())),
                 ]),
               ]),
-              const SizedBox(height: 14),
               if (shown.isEmpty)
-                Padding(padding: const EdgeInsets.symmetric(vertical: 20), child: Text('Bu seviyedeki bütün kanjileri öğrendin.', style: S.text(t.muted, 15))),
-              GridView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: shown.length,
-                gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: tile * 1.35, mainAxisSpacing: 8, crossAxisSpacing: 8, mainAxisExtent: tile * 1.06),
-                itemBuilder: (context, i) {
+                Padding(padding: const EdgeInsets.only(top: 18, bottom: 4), child: Text('Bu seviyedeki bütün kanjileri öğrendin.', style: S.text(t.muted, 15))),
+            ]),
+          ),
+      ],
+      tail: SliverGrid.builder(
+        itemCount: shown.length,
+        gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: tile * 1.35, mainAxisSpacing: 8, crossAxisSpacing: 8, mainAxisExtent: tile * 1.06),
+        itemBuilder: (context, i) {
                   final k = shown[i];
                   final st = app.status(k.c);
                   return Tap(
@@ -173,11 +174,7 @@ class _LevelsScreenState extends State<LevelsScreen> {
                     ),
                   );
                 },
-              ),
-            ]),
-          ),
-        ),
-      ],
-    );
+      ),
+    ));
   }
 }

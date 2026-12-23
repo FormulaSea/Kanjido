@@ -75,13 +75,26 @@ class Updater {
       final total = res.contentLength > 0 ? res.contentLength : u.size;
       final sink = file.openWrite();
       var got = 0;
-      await for (final chunk in res) {
-        sink.add(chunk);
-        got += chunk.length;
-        if (total > 0) onProgress(got / total);
+      var shown = -1;
+      try {
+        await for (final chunk in res) {
+          sink.add(chunk);
+          got += chunk.length;
+          // Yüzde değiştikçe bildir: her parçada ekranı yeniden çizmeye gerek yok.
+          final pct = total > 0 ? (got * 100 ~/ total) : 0;
+          if (total > 0 && pct != shown) {
+            shown = pct;
+            onProgress(got / total);
+          }
+        }
+      } finally {
+        await sink.close();
       }
-      await sink.close();
+      if (total > 0 && got < total) throw const HttpException('İndirme yarıda kesildi');
       return file.path;
+    } catch (_) {
+      if (await file.exists()) await file.delete();
+      rethrow;
     } finally {
       client.close();
     }

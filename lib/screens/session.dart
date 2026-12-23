@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../data.dart';
+import '../planner.dart';
 import '../speech.dart';
 import '../state.dart';
 import '../theme.dart';
@@ -356,8 +357,11 @@ class _SessionScreenState extends State<SessionScreen> {
       TintButton('Ana sayfaya dön', big: true, expand: true, onTap: () => Navigator.of(context).maybePop()),
       const SizedBox(height: 10),
       GlassButton('Birkaç kanji daha', expand: true, onTap: () {
+        if (Planner.nextNew(app.known, app.level, 1).isEmpty) {
+          ScaffoldMessenger.maybeOf(context)?.showSnackBar(const SnackBar(content: Text('Öğrenilecek yeni kanji kalmadı. Tebrikler!')));
+          return;
+        }
         final next = app.extraSession(3);
-        if (next.kanji.isEmpty) return;
         setState(() {
           _s = next;
           _i = 0;

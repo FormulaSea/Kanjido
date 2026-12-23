@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:isolate';
 import 'dart:math';
 
 import 'package:flutter/services.dart' show rootBundle;
@@ -75,6 +76,23 @@ bool isKanjiChar(String ch) {
 
 String toHiragana(String s) => String.fromCharCodes(s.runes.map((c) => (c >= 0x30a1 && c <= 0x30f6) ? c - 0x60 : c));
 
+Map<String, StrokeData> _parseStrokes(String raw) {
+  final s = jsonDecode(raw) as Map<String, dynamic>;
+  return s.map((key, v) {
+    final m = v as Map<String, dynamic>;
+    return MapEntry(
+      key,
+      StrokeData(
+        List<String>.from(m['p'] as List),
+        (m['n'] as List).map((p) {
+          final l = p as List;
+          return ((l[0] as num).toDouble(), (l[1] as num).toDouble());
+        }).toList(),
+      ),
+    );
+  });
+}
+
 /// Uygulamaya gömülü tüm içerik.
 class Db {
   Db._();
@@ -90,20 +108,9 @@ class Db {
     final k = await read('kanji.json') as List;
     kanji = k.map((e) => Kanji.fromJson(e as Map<String, dynamic>)).toList();
     _byChar = {for (final x in kanji) x.c: x};
-    final s = await read('strokes.json') as Map<String, dynamic>;
-    _strokes = s.map((key, v) {
-      final m = v as Map<String, dynamic>;
-      return MapEntry(
-        key,
-        StrokeData(
-          List<String>.from(m['p'] as List),
-          (m['n'] as List).map((p) {
-            final l = p as List;
-            return ((l[0] as num).toDouble(), (l[1] as num).toDouble());
-          }).toList(),
-        ),
-      );
-    });
+    // Çizgi verisi büyük (2211 kanji): arka planda çözülür, açılışı bekletmez.
+    final strokesRaw = await rootBundle.loadString('assets/data/strokes.json');
+    _strokes = await Isolate.run(() => _parseStrokes(strokesRaw));
     final el = await read('elements.json') as Map<String, dynamic>;
     _elements = el.map((key, v) => MapEntry(key, List<String>.from(v as List)));
     final w = await read('words.json') as List;
@@ -122,20 +129,46 @@ class Db {
     }).toList();
   }
 
+  static final _byLevel = <int, List<Kanji>>{};
+  static Map<String, List<Word>>? _wordIndex;
+  static Map<String, List<Sentence>>? _sentenceIndex;
+
   static Kanji? get(String c) => _byChar[c];
-  static List<Kanji> ofLevel(int lv) => kanji.where((k) => k.lv == lv).toList();
+  static List<Kanji> ofLevel(int lv) => _byLevel.putIfAbsent(lv, () => List.unmodifiable(kanji.where((k) => k.lv == lv)));
   static StrokeData? strokes(String c) => _strokes[c];
   static List<String> elements(String c) => _elements[c] ?? const [];
-  static List<Sentence> sentencesFor(String c) => sentences.where((s) => s.k.contains(c)).toList();
+  static List<Sentence> sentencesFor(String c) {
+    final idx = _sentenceIndex ??= () {
+      final m = <String, List<Sentence>>{};
+      for (final s in sentences) {
+        for (final k in s.k.toSet()) {
+          (m[k] ??= []).add(s);
+        }
+      }
+      return m;
+    }();
+    return idx[c] ?? const [];
+  }
 
+  /// Kanjinin kelimeleri: önce kendisi, sonra onunla başlayanlar, kısadan uzuna.
   static List<Word> wordsFor(String c) {
-    final list = words.where((w) => w.k.contains(c)).toList();
-    int rank(Word w) => w.w == c ? 0 : (w.w.startsWith(c) ? 1 : 2);
-    list.sort((a, b) {
-      final r = rank(a).compareTo(rank(b));
-      return r != 0 ? r : a.w.length.compareTo(b.w.length);
-    });
-    return list;
+    final idx = _wordIndex ??= () {
+      final m = <String, List<Word>>{};
+      for (final w in words) {
+        for (final k in w.k.toSet()) {
+          (m[k] ??= []).add(w);
+        }
+      }
+      m.forEach((k, list) {
+        int rank(Word w) => w.w == k ? 0 : (w.w.startsWith(k) ? 1 : 2);
+        list.sort((a, b) {
+          final r = rank(a).compareTo(rank(b));
+          return r != 0 ? r : a.w.length.compareTo(b.w.length);
+        });
+      });
+      return m;
+    }();
+    return idx[c] ?? const [];
   }
 
   /// Okunuşun yalın hiragana biçimleri.

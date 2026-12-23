@@ -27,6 +27,7 @@ class ProfileScreen extends StatelessWidget {
         ],
       ),
     );
+    WidgetsBinding.instance.addPostFrameCallback((_) => ctrl.dispose()); // diyalog kapanış animasyonundan sonra
     if (name != null && name.isNotEmpty) app.update((s) => s.name = name);
   }
 

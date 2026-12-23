@@ -120,8 +120,10 @@ class Dot extends StatelessWidget {
 /// Sayfa iskeleti: başlık + seri mührü/profil kapsülü + kaydırılan içerik.
 /// Arka plan (manzara) kabukta çizilir; sayfa saydamdır.
 class Screen extends StatelessWidget {
-  const Screen({super.key, required this.title, this.jp, this.subtitle, this.maxWidth = 900, required this.children, this.onProfile, this.bottomPad = 28});
+  const Screen({super.key, required this.title, this.jp, this.subtitle, this.maxWidth = 900, required this.children, this.onProfile, this.bottomPad = 28, this.tail});
   final String title;
+  /// Uzun listeler için sona eklenen tembel (sliver) içerik, ör. seviye ızgarası.
+  final Widget? tail;
   final String? jp, subtitle;
   final double maxWidth;
   final List<Widget> children;
@@ -138,9 +140,11 @@ class Screen extends StatelessWidget {
       child: LayoutBuilder(builder: (context, c) {
         final hpad = wide ? 28.0 : 16.0;
         final side = c.maxWidth > maxWidth + hpad * 2 ? (c.maxWidth - maxWidth) / 2 : hpad;
-        return ListView(
-          padding: EdgeInsets.fromLTRB(side, wide ? 24 : 8, side, bottomPad + MediaQuery.paddingOf(context).bottom),
-          children: [
+        final bottom = bottomPad + MediaQuery.paddingOf(context).bottom;
+        return CustomScrollView(slivers: [
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(side, wide ? 24 : 8, side, tail == null ? bottom : 12),
+            sliver: SliverList.list(children: [
             Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -175,8 +179,10 @@ class Screen extends StatelessWidget {
             ]),
             const SizedBox(height: 18),
             for (var i = 0; i < children.length; i++) ...[if (i > 0) const SizedBox(height: 16), children[i]],
-          ],
-        );
+            ]),
+          ),
+          if (tail != null) SliverPadding(padding: EdgeInsets.fromLTRB(side, 0, side, bottom), sliver: tail),
+        ]);
       }),
     );
   }

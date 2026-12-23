@@ -85,14 +85,19 @@ class PadController extends ChangeNotifier {
   }
 
   void add(Offset p) {
-    live = [...live, p];
+    live.add(p);
     notifyListeners();
   }
 
   void end() {
     final pts = live;
     live = [];
-    if (complete || pts.length < 2) {
+    // Kazara dokunuş (nokta, kısa sürtünme) hata sayılmaz, yok sayılır.
+    var length = 0.0;
+    for (var i = 1; i < pts.length; i++) {
+      length += (pts[i] - pts[i - 1]).distance;
+    }
+    if (complete || pts.length < 2 || length < 4) {
       notifyListeners();
       return;
     }
