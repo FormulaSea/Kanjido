@@ -436,6 +436,76 @@ struct Hanko: View {
     }
 }
 
+/// Ustalık işareti: boş halka → turuncu → yeşil halka → yeşil → yıldız.
+struct MasteryMark: View {
+    @EnvironmentObject var store: Store
+    let status: KanjiStatus
+    var size: CGFloat = 8
+    var body: some View {
+        let th = store.theme
+        switch status {
+        case .fresh: Circle().strokeBorder(th.muted.opacity(0.6), lineWidth: 1.4).frame(width: size, height: size)
+        case .learning: Circle().fill(th.warn).frame(width: size, height: size)
+        case .firm: Circle().strokeBorder(th.ok, lineWidth: 1.6).frame(width: size, height: size)
+        case .known: Circle().fill(th.ok).frame(width: size, height: size)
+        case .master: Image(systemName: "star.fill").font(.system(size: size + 3)).foregroundStyle(th.accent)
+        }
+    }
+}
+
+/// İki katmanlı ilerleme: dolu kısım bilinenler, soluk kısım öğrenilmekte olanlar.
+struct MasteryBar: View {
+    @EnvironmentObject var store: Store
+    let known: Int
+    let learning: Int
+    let total: Int
+    var body: some View {
+        let th = store.theme
+        GeometryReader { geo in
+            let unit = geo.size.width / CGFloat(max(total, 1))
+            ZStack(alignment: .leading) {
+                Rectangle().fill(th.ink.opacity(0.08))
+                Rectangle().fill(th.accent.opacity(0.35)).frame(width: min(geo.size.width, unit * CGFloat(known + learning)))
+                Rectangle().fill(th.accent).frame(width: min(geo.size.width, unit * CGFloat(known)))
+            }
+        }
+        .frame(height: 5)
+        .clipShape(Capsule())
+        .accessibilityHidden(true)
+    }
+}
+
+/// Kanjinin hangi ustalık aşamasında olduğu, sıradaki aşama ve "biliyorum" düğmesi.
+struct MasteryPanel: View {
+    @EnvironmentObject var store: Store
+    let char: String
+    var body: some View {
+        let th = store.theme
+        let st = store.status(char)
+        let card = store.s.cards[char]
+        let marked = card?.marked != nil
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                MasteryMark(status: st, size: 10)
+                Text(st.label).font(.system(size: 16, weight: .semibold))
+            }
+            HStack(spacing: 4) {
+                ForEach(1..<KanjiStatus.allCases.count, id: \.self) { i in
+                    Capsule().fill(i <= st.rawValue ? (st.isKnown ? th.ok : th.warn) : th.ink.opacity(0.08)).frame(height: 5)
+                }
+            }
+            .accessibilityHidden(true)
+            Text(Mastery.hint(card, store.s.writing[char])).font(.system(size: 14)).foregroundStyle(th.muted)
+            if marked || !st.isKnown {
+                Button(marked ? "Biliyorum işaretini kaldır" : "Bunu biliyorum") { store.setKnown([char], !marked) }
+                    .buttonStyle(GlassButtonStyle(ink: th.ink, expand: true))
+                    .padding(.top, 4)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
 struct Kicker: View {
     @EnvironmentObject var store: Store
     let text: String

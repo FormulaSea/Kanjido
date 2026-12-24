@@ -75,6 +75,8 @@ enum Db {
     static var kanji: [Kanji] = []
     static var words: [Word] = []
     static var sentences: [Sentence] = []
+    private static var wordIndex: [String: [Word]] = [:]
+    private static var sentenceIndex: [String: [Sentence]] = [:]
     private static var byChar: [String: Kanji] = [:]
     private static var byLevel: [Int: [Kanji]] = [:]
     private static var strokesRaw: [String: StrokeRaw] = [:]
@@ -94,13 +96,14 @@ enum Db {
         elementsMap = read("elements", [String: [String]].self) ?? [:]
         words = read("words", [Word].self) ?? []
         sentences = read("sentences", [Sentence].self) ?? []
+        buildIndexes()
     }
 
     static func get(_ c: String) -> Kanji? { byChar[c] }
     static func ofLevel(_ lv: Int) -> [Kanji] { byLevel[lv] ?? [] }
     static func hasStrokes(_ c: String) -> Bool { strokesRaw[c] != nil }
     static func elements(_ c: String) -> [String] { elementsMap[c] ?? [] }
-    static func sentencesFor(_ c: String) -> [Sentence] { sentences.filter { $0.k.contains(c) } }
+    static func sentencesFor(_ c: String) -> [Sentence] { sentenceIndex[c] ?? [] }
 
     static func numbers(_ c: String) -> [CGPoint] {
         (strokesRaw[c]?.n ?? []).map { CGPoint(x: $0.first ?? 0, y: $0.count > 1 ? $0[1] : 0) }
@@ -114,12 +117,29 @@ enum Db {
         return s
     }
 
-    static func wordsFor(_ c: String) -> [Word] {
-        func rank(_ w: Word) -> Int { w.w == c ? 0 : (w.w.hasPrefix(c) ? 1 : 2) }
-        return words.filter { $0.k.contains(c) }.sorted { a, b in
-            let ra = rank(a), rb = rank(b)
-            return ra != rb ? ra < rb : a.w.count < b.w.count
+    /// Kanjinin kelimeleri: önce kendisi, sonra onunla başlayanlar, kısadan uzuna.
+    static func wordsFor(_ c: String) -> [Word] { wordIndex[c] ?? [] }
+
+    /// Dizinler bir kez kurulur. Kanjinin seviyesinden zor kelime ve cümleler gösterilmez.
+    private static func buildIndexes() {
+        var wi: [String: [Word]] = [:]
+        for w in words {
+            for c in Set(w.k) where w.lv >= (byChar[c]?.lv ?? 5) { wi[c, default: []].append(w) }
         }
+        for (c, list) in wi {
+            func rank(_ w: Word) -> Int { w.w == c ? 0 : (w.w.hasPrefix(c) ? 1 : 2) }
+            wi[c] = list.sorted { a, b in
+                let ra = rank(a), rb = rank(b)
+                if ra != rb { return ra < rb }
+                return a.w.count != b.w.count ? a.w.count < b.w.count : a.id < b.id
+            }
+        }
+        wordIndex = wi
+        var si: [String: [Sentence]] = [:]
+        for s in sentences {
+            for c in Set(s.k) where s.lv >= (byChar[c]?.lv ?? 5) { si[c, default: []].append(s) }
+        }
+        sentenceIndex = si
     }
 
     /// Okunuşun yalın hiragana biçimleri.

@@ -79,14 +79,14 @@ struct TodayView: View {
     private var stats: some View {
         let th = store.theme
         let list = Db.ofLevel(store.s.level)
-        let pct = list.isEmpty ? 0 : Double(store.learnedIn(store.s.level)) / Double(list.count)
+        let pct = list.isEmpty ? 0 : Double(store.knownIn(store.s.level)) / Double(list.count)
         let queue = store.writingQueue(max: 6)
         return HStack(spacing: 16) {
             Button { nav.tab = .levels } label: {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("N\(store.s.level) · \(levelName(store.s.level))").font(.system(size: 13, weight: .medium)).foregroundStyle(th.muted)
                     Text("%\(Int((pct * 100).rounded()))").font(.title(30))
-                    ProgressView(value: pct).tint(th.accent)
+                    MasteryBar(known: store.knownIn(store.s.level), learning: store.learningIn(store.s.level), total: list.count)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(18)
@@ -150,13 +150,15 @@ struct LevelsView: View {
     @EnvironmentObject var nav: Nav
     @State private var lv: Int? = nil
     @State private var quizLevel: CharID? = nil
+    @State private var marking = Demo.has("-marking") // karelere dokunmak "biliyorum" işareti koyar
+    @State private var confirmAll = false
     @GestureState private var pinch: CGFloat = 1
 
     var body: some View {
         let th = store.theme
         let level = lv ?? store.s.level
         let list = Db.ofLevel(level)
-        let learned = store.learnedIn(level)
+        let learned = store.knownIn(level)
         let pct = list.isEmpty ? 0 : Double(learned) / Double(list.count)
         Screen(title: "Seviyeler", jp: "漢字表", maxWidth: 1000) {
             Picker("Seviye", selection: Binding(get: { level }, set: { lv = $0 })) {
@@ -166,11 +168,11 @@ struct LevelsView: View {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
                     Text(levelName(level)).font(.system(size: 16, weight: .semibold))
-                    Text("· \(learned) / \(list.count) öğrenildi").font(.system(size: 14)).foregroundStyle(th.muted)
+                    Text("· \(learned) / \(list.count) biliniyor").font(.system(size: 14)).foregroundStyle(th.muted)
                     Spacer()
                     Text("%\(Int((pct * 100).rounded()))").font(.system(size: 14, weight: .semibold, design: .monospaced))
                 }
-                ProgressView(value: pct).tint(th.accent)
+                MasteryBar(known: learned, learning: store.learningIn(level), total: list.count)
                 HStack(spacing: 10) {
                     Button("N\(level) testi") { quizLevel = CharID(id: "\(level)") }
                         .buttonStyle(TintButtonStyle(color: th.accent))
@@ -178,20 +180,21 @@ struct LevelsView: View {
                         Button("Bu seviyeyi çalış") { store.s.level = level }
                             .buttonStyle(GlassButtonStyle(ink: th.ink))
                     }
-                    Spacer()
-                    legend("Öğrenildi", th.ok, true)
-                    legend("Tekrarda", th.warn, true)
-                    legend("Yeni", th.muted, false)
                 }
+                FlowLayout(spacing: 12, lineSpacing: 6) {
+                    ForEach(KanjiStatus.allCases, id: \.self) { legend($0) }
+                }
+                markControls(th, level, allKnown: learned >= list.count)
                 gridControls(th, hidden: store.s.hideLearned ? learned : 0)
                 let tile = CGFloat(min(160, max(44, store.s.gridTile * Double(pinch))))
-                let shown = store.s.hideLearned ? list.filter { store.status($0.c) != .learned } : list
+                let shown = store.s.hideLearned && !marking ? list.filter { !store.status($0.c).isKnown } : list
                 if shown.isEmpty {
-                    Text("Bu seviyedeki bütün kanjileri öğrendin.").font(.system(size: 15)).foregroundStyle(th.muted).padding(.vertical, 20)
+                    Text("Bu seviyedeki bütün kanjileri biliyorsun.").font(.system(size: 15)).foregroundStyle(th.muted).padding(.vertical, 20)
                 }
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: tile), spacing: 8)], spacing: 8) {
                     ForEach(shown, id: \.c) { k in
-                        Button { nav.detail = CharID(id: k.c) } label: {
+                        let st = store.status(k.c)
+                        Button { tapTile(k.c) } label: {
                             VStack(spacing: 1) {
                                 Text(k.c).font(.kanji(tile * 0.44))
                                 if tile >= 58 {
@@ -200,10 +203,11 @@ struct LevelsView: View {
                             }
                             .frame(maxWidth: .infinity).frame(height: tile * 1.06)
                             .background(th.paper.opacity(0.85), in: RoundedRectangle(cornerRadius: tile * 0.2, style: .continuous))
-                            .overlay(alignment: .topTrailing) { dot(store.status(k.c), th).padding(7) }
+                            .overlay { if marking && st.isKnown { RoundedRectangle(cornerRadius: tile * 0.2, style: .continuous).strokeBorder(th.ok, lineWidth: 2) } }
+                            .overlay(alignment: .topTrailing) { MasteryMark(status: st, size: 7).padding(7) }
                         }
                         .buttonStyle(.hit)
-                        .accessibilityLabel("\(k.c), \(k.meaning)")
+                        .accessibilityLabel("\(k.c), \(k.meaning), \(st.label)")
                     }
                 }
             }
@@ -216,6 +220,12 @@ struct LevelsView: View {
             )
         }
         .onAppear { if Demo.has("-quiz") { quizLevel = CharID(id: "5") } }
+        .alert("N\(level) tümü biliniyor mu?", isPresented: $confirmAll) {
+            Button("Vazgeç", role: .cancel) {}
+            Button("İşaretle") { store.setKnown(list.filter { !store.status($0.c).isKnown }.map(\.c), true) }
+        } message: {
+            Text("\(list.count - learned) kanji \"biliyorum\" olarak işaretlenecek ve derslerde çıkmayacak.")
+        }
         .sheet(item: $quizLevel) { item in
             QuizSheet(level: Int(item.id) ?? 5).environmentObject(store).environmentObject(nav)
         }
@@ -226,7 +236,7 @@ struct LevelsView: View {
             Button {
                 store.s.hideLearned.toggle()
             } label: {
-                Label(store.s.hideLearned ? "Öğrenilenler gizli (\(hidden))" : "Öğrenilenleri gizle",
+                Label(store.s.hideLearned ? "Bilinenler gizli (\(hidden))" : "Bilinenleri gizle",
                       systemImage: store.s.hideLearned ? "eye.slash" : "eye")
                     .font(.system(size: 14, weight: .medium))
                     .foregroundStyle(store.s.hideLearned ? Color.white : th.ink)
@@ -255,19 +265,39 @@ struct LevelsView: View {
         .foregroundStyle(th.ink)
     }
 
-    private func legend(_ label: String, _ color: Color, _ filled: Bool) -> some View {
+    private func legend(_ s: KanjiStatus) -> some View {
         HStack(spacing: 5) {
-            Circle().strokeBorder(color, lineWidth: 1.5).background(Circle().fill(filled ? color : .clear)).frame(width: 8, height: 8)
-            Text(label).font(.system(size: 12)).foregroundStyle(store.theme.muted)
+            MasteryMark(status: s)
+            Text(s.label).font(.system(size: 12)).foregroundStyle(store.theme.muted)
         }
     }
 
-    @ViewBuilder private func dot(_ s: KanjiStatus, _ th: Theme) -> some View {
-        switch s {
-        case .learned: Circle().fill(th.ok).frame(width: 7, height: 7)
-        case .review: Circle().fill(th.warn).frame(width: 7, height: 7)
-        case .fresh: Circle().strokeBorder(th.muted.opacity(0.6), lineWidth: 1.2).frame(width: 7, height: 7)
+    /// Bildiklerini toplu işaretleme.
+    @ViewBuilder private func markControls(_ th: Theme, _ level: Int, allKnown: Bool) -> some View {
+        HStack(spacing: 10) {
+            Button { marking.toggle() } label: {
+                Label(marking ? "İşaretlemeyi bitir" : "Bildiklerimi işaretle", systemImage: marking ? "checkmark" : "checklist")
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(marking ? Color.white : th.ink)
+                    .padding(.horizontal, 14).frame(height: 40)
+                    .background(marking ? th.accent : th.ink.opacity(0.07), in: Capsule())
+            }
+            .buttonStyle(.hit)
+            .accessibilityAddTraits(marking ? .isSelected : [])
+            if marking && !allKnown {
+                Button("Tümünü biliyorum") { confirmAll = true }.buttonStyle(GlassButtonStyle(ink: th.ink))
+            }
         }
+        if marking {
+            Text("Bildiğin kanjilere dokun. İşareti kaldırmak için yeniden dokun.").font(.system(size: 13)).foregroundStyle(th.muted)
+        }
+    }
+
+    private func tapTile(_ c: String) {
+        guard marking else { nav.detail = CharID(id: c); return }
+        let marked = store.s.cards[c]?.marked != nil
+        // Çalışılarak öğrenilmiş kanjiler değişmez.
+        if marked || !store.status(c).isKnown { store.setKnown([c], !marked) }
     }
 }
 

@@ -1,8 +1,6 @@
 import Foundation
 import SwiftUI
 
-enum KanjiStatus { case fresh, review, learned }
-
 enum SessionStep: Int, Codable, Comparable {
     case learn, write, review, quiz, done
     static func < (a: SessionStep, b: SessionStep) -> Bool { a.rawValue < b.rawValue }
@@ -119,15 +117,51 @@ final class Store: ObservableObject {
 
     // ---------- İlerleme ----------
     func status(_ c: String) -> KanjiStatus {
-        guard let card = s.cards[c] else { return .fresh }
-        return card.state == .review ? .learned : .review
+        Mastery.of(s.cards[c], s.writing[c])
+    }
+
+    /// "Bunu biliyorum" işaretini koyar ya da kaldırır (Seviyeler, kanji detayı, ders).
+    func setKnown(_ chars: [String], _ known: Bool) {
+        var x = s
+        let now = Date()
+        for c in chars {
+            let card = x.cards[c]
+            if known {
+                if !Mastery.of(card, x.writing[c]).isKnown { x.cards[c] = Mastery.mark(card, c, now) }
+            } else if card?.marked == 2 {
+                x.cards[c] = nil // işaretten önceki hâli: hiç çalışılmamış
+            } else if var card, card.marked != nil {
+                card.marked = nil
+                card.due = now
+                x.cards[c] = card
+            }
+        }
+        s = x
+    }
+
+    /// Derste "Zaten biliyorum": kanjiyi işaretler, yerine sıradaki yeni kanjiyi koyar.
+    @discardableResult
+    func skipInSession(_ c: String) -> SessionData? {
+        guard var ses = s.session, let i = ses.kanji.firstIndex(of: c) else { return s.session }
+        if let next = Planner.nextNew(known.union(ses.kanji), s.level, 1).first {
+            ses.kanji[i] = next
+        } else {
+            ses.kanji.remove(at: i)
+        }
+        s.session = ses
+        setKnown([c], true)
+        return ses
     }
 
     func dueChars(_ now: Date = Date()) -> [String] {
         s.cards.filter { $0.value.due <= now }.sorted { $0.value.due < $1.value.due }.map(\.key)
     }
 
-    func learnedIn(_ lv: Int) -> Int { Db.ofLevel(lv).filter { status($0.c) == .learned }.count }
+    /// Bilinen (elle işaretlenenler dahil) kanji sayısı.
+    func knownIn(_ lv: Int) -> Int { Db.ofLevel(lv).filter { status($0.c).isKnown }.count }
+
+    /// Çalışılmaya başlanmış ama henüz bilinmeyenler.
+    func learningIn(_ lv: Int) -> Int { Db.ofLevel(lv).filter { s.cards[$0.c] != nil && !status($0.c).isKnown }.count }
 
     func introduce(_ chars: [String]) {
         var x = s
@@ -138,20 +172,38 @@ final class Store: ObservableObject {
     func review(_ c: String, _ mark: Mark) {
         var x = s
         let now = Date()
-        x.cards[c] = Fsrs.next(x.cards[c] ?? SrsCard(due: now), mark, now)
+        var old = x.cards[c] ?? SrsCard(due: now)
+        old.okDays = Mastery.okDays(old) // eski kayıt: tahmin, kart değişmeden önce sabitlenir
+        if mark == .again { Mastery.miss(&old) }
+        var card = Fsrs.next(old, mark, now)
+        if mark == .good { Mastery.success(&card, dayKey(now)) }
+        x.cards[c] = card
         x.recent.append(mark.rawValue)
         if x.recent.count > 40 { x.recent.removeFirst() }
         bump(&x)
         s = x
     }
 
-    /// Testte yanlış: kart hemen tekrar destesine döner.
+    /// Testte doğru: bugün hatırlandı sayılır (aralık değişmez).
+    func strong(_ chars: [String]) {
+        var x = s
+        for c in chars {
+            if var card = x.cards[c] {
+                Mastery.success(&card, dayKey(Date()))
+                x.cards[c] = card
+            }
+        }
+        s = x
+    }
+
+    /// Testte yanlış: kart hemen tekrar destesine döner, ustalık bir basamak iner.
     func weak(_ chars: [String]) {
         var x = s
         let now = Date()
         for c in chars {
-            if var card = x.cards[c], card.due > now {
-                card.due = now
+            if var card = x.cards[c] {
+                Mastery.miss(&card)
+                card.due = min(card.due, now)
                 x.cards[c] = card
             }
         }
@@ -189,7 +241,7 @@ final class Store: ObservableObject {
         }
         for e in s.writing.filter({ $0.value.due <= now }).sorted(by: { $0.value.due < $1.value.due }) { add(e.key, .due) }
         if out.count < 4 {
-            for c in s.cards.keys.sorted() where s.writing[c] == nil { add(c, .unwritten) }
+            for c in s.cards.keys.sorted() where s.writing[c] == nil && s.cards[c]?.marked == nil { add(c, .unwritten) }
         }
         if out.isEmpty {
             for c in Planner.nextNew(known, s.level, 3) { add(c, .next) }

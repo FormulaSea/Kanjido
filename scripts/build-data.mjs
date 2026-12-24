@@ -143,7 +143,7 @@ const sentences = fs
   });
 
 // ---------- 5. Kontroller ----------
-for (const k of Object.values(kanji).filter((k) => k.lv === 5)) {
+for (const k of Object.values(kanji).filter((k) => k.lv >= 4)) {
   if (!k.tr) problems.push(`Türkçe anlam eksik: ${k.c}`);
   const n = sentences.filter((s) => s.k.includes(k.c)).length;
   if (n < 2) problems.push(`Az örnek cümle (${n}): ${k.c}`);

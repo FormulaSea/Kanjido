@@ -184,6 +184,7 @@ struct QuizRunner: View {
         picked = o
         if o == q.answer {
             score += 1
+            store.strong(q.kanji.map { String($0) }) // doğru cevap ustalık için o günü sayar
         } else {
             // Yanlış cevaplanan kanji tekrar destesine hemen geri döner.
             store.weak(q.kanji.map { String($0) })

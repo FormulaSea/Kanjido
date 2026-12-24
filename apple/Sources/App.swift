@@ -67,7 +67,7 @@ struct RootView: View {
 
     private var progress: Double {
         let list = Db.ofLevel(store.s.level)
-        return list.isEmpty ? 0 : Double(store.learnedIn(store.s.level)) / Double(list.count)
+        return list.isEmpty ? 0 : Double(store.knownIn(store.s.level)) / Double(list.count)
     }
 
     @ViewBuilder private var content: some View {

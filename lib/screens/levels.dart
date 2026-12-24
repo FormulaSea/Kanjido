@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data.dart';
+import '../mastery.dart';
 import '../state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
@@ -17,6 +18,7 @@ class LevelsScreen extends StatefulWidget {
 
 class _LevelsScreenState extends State<LevelsScreen> {
   int? _lv;
+  bool _marking = false; // karelere dokunmak "biliyorum" işareti koyar
   // İki parmakla büyütme: ham dokunuşlar izlenir, kaydırmayla çakışmaz.
   final _pointers = <int, Offset>{};
   double? _startDist;
@@ -54,21 +56,39 @@ class _LevelsScreenState extends State<LevelsScreen> {
     }
   }
 
+  Future<void> _markAll(AppState app, int level) async {
+    final rest = [for (final k in Db.ofLevel(level)) if (!app.status(k.c).isKnown) k.c];
+    if (rest.isEmpty) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('N$level tümü biliniyor mu?'),
+        content: Text('${rest.length} kanji "biliyorum" olarak işaretlenecek ve derslerde çıkmayacak.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Vazgeç')),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('İşaretle')),
+        ],
+      ),
+    );
+    if (ok == true) app.setKnown(rest, true);
+  }
+
   @override
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
     final t = app.t;
     final level = _lv ?? app.level;
     final list = Db.ofLevel(level);
-    final learned = app.learnedIn(level);
+    final learned = app.knownIn(level);
+    final learning = app.learningIn(level);
     final pct = list.isEmpty ? 0.0 : learned / list.length;
     final tile = (_startDist != null ? _startTile * _pinch : app.gridTile).clamp(44.0, 160.0).toDouble();
-    final shown = app.hideLearned ? list.where((k) => app.status(k.c) != KanjiStatus.learned).toList() : list;
+    final shown = app.hideLearned && !_marking ? list.where((k) => !app.status(k.c).isKnown).toList() : list;
 
-    Widget legend(String label, Color color, bool filled) => Row(mainAxisSize: MainAxisSize.min, children: [
-          Dot(color, hollow: !filled),
+    Widget legend(KanjiStatus s) => Row(mainAxisSize: MainAxisSize.min, children: [
+          MasteryMark(s),
           const SizedBox(width: 5),
-          Text(label, style: S.text(t.muted, 12)),
+          Text(s.label, style: S.text(t.muted, 12)),
         ]);
 
     Widget zoom(IconData icon, String label, VoidCallback? onTap) => Opacity(
@@ -101,24 +121,36 @@ class _LevelsScreenState extends State<LevelsScreen> {
               Row(children: [
                 Text(levels.firstWhere((l) => l.lv == level).name, style: S.text(t.ink, 16, weight: FontWeight.w600)),
                 const SizedBox(width: 6),
-                Expanded(child: Text('· $learned / ${list.length} öğrenildi', style: S.text(t.muted, 14))),
+                Expanded(child: Text('· $learned / ${list.length} biliniyor', style: S.text(t.muted, 14))),
                 Text('%${(pct * 100).round()}', style: S.mono(t.ink, size: 14, bold: true)),
               ]),
               const SizedBox(height: 10),
-              ClipRRect(borderRadius: BorderRadius.circular(3), child: LinearProgressIndicator(value: pct, minHeight: 5, backgroundColor: t.soft, color: t.accent)),
+              MasteryBar(known: learned, learning: learning, total: list.length),
               const SizedBox(height: 14),
               Wrap(spacing: 10, runSpacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: [
                 TintButton('N$level testi', onTap: () => Navigator.of(context).push(route(QuizScreen(level: level), fullscreen: true))),
                 if (level != app.level) GlassButton('Bu seviyeyi çalış', onTap: () => app.update((s) => s.level = level)),
-                legend('Öğrenildi', t.p.ok, true),
-                legend('Tekrarda', t.p.warn, true),
-                legend('Yeni', t.muted, false),
+                for (final s in KanjiStatus.values) legend(s),
               ]),
+              const SizedBox(height: 14),
+              Wrap(spacing: 10, runSpacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                Pill(
+                  _marking ? 'İşaretlemeyi bitir' : 'Bildiklerimi işaretle',
+                  icon: _marking ? Icons.check : Icons.playlist_add_check,
+                  selected: _marking,
+                  onTap: () => setState(() => _marking = !_marking),
+                ),
+                if (_marking && learned < list.length) GlassButton('Tümünü biliyorum', onTap: () => _markAll(app, level)),
+              ]),
+              if (_marking) ...[
+                const SizedBox(height: 8),
+                Text('Bildiğin kanjilere dokun. İşareti kaldırmak için yeniden dokun.', style: S.text(t.muted, 13)),
+              ],
               const SizedBox(height: 14),
               Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
                 Flexible(
                   child: Pill(
-                  app.hideLearned ? 'Öğrenilenler gizli ($learned)' : 'Öğrenilenleri gizle',
+                  app.hideLearned ? 'Bilinenler gizli ($learned)' : 'Bilinenleri gizle',
                   icon: app.hideLearned ? Icons.visibility_off_outlined : Icons.visibility_outlined,
                   selected: app.hideLearned,
                   onTap: () => app.update((s) => s.hideLearned = !s.hideLearned),
@@ -134,7 +166,7 @@ class _LevelsScreenState extends State<LevelsScreen> {
                 ]),
               ]),
               if (shown.isEmpty)
-                Padding(padding: const EdgeInsets.only(top: 18, bottom: 4), child: Text('Bu seviyedeki bütün kanjileri öğrendin.', style: S.text(t.muted, 15))),
+                Padding(padding: const EdgeInsets.only(top: 18, bottom: 4), child: Text('Bu seviyedeki bütün kanjileri biliyorsun.', style: S.text(t.muted, 15))),
             ]),
           ),
       ],
@@ -144,21 +176,30 @@ class _LevelsScreenState extends State<LevelsScreen> {
         itemBuilder: (context, i) {
                   final k = shown[i];
                   final st = app.status(k.c);
+                  final marked = app.cards[k.c]?.marked != null;
                   return Tap(
-                    onTap: () => Navigator.of(context).push(route(KanjiDetailScreen(char: k.c))),
-                    label: '${k.c}, ${k.meaning}',
+                    // İşaretleme sırasında çalışılarak öğrenilmiş kanjiler değişmez.
+                    onTap: () {
+                      if (!_marking) {
+                        Navigator.of(context).push(route(KanjiDetailScreen(char: k.c)));
+                      } else if (marked || !st.isKnown) {
+                        app.setKnown([k.c], !marked);
+                      }
+                    },
+                    label: '${k.c}, ${k.meaning}, ${st.label}',
+                    selected: _marking && st.isKnown,
                     radius: tile * 0.2,
                     child: Container(
-                      decoration: BoxDecoration(color: t.paper.withValues(alpha: 0.85), borderRadius: BorderRadius.circular(tile * 0.2)),
+                      decoration: BoxDecoration(
+                        color: t.paper.withValues(alpha: 0.85),
+                        borderRadius: BorderRadius.circular(tile * 0.2),
+                        border: _marking && st.isKnown ? Border.all(color: t.p.ok, width: 2) : null,
+                      ),
                       child: Stack(children: [
                         Positioned(
                           top: 7,
                           right: 7,
-                          child: switch (st) {
-                            KanjiStatus.learned => Dot(t.p.ok, size: 7),
-                            KanjiStatus.review => Dot(t.p.warn, size: 7),
-                            KanjiStatus.fresh => Dot(t.muted.withValues(alpha: 0.6), hollow: true, size: 7),
-                          },
+                          child: MasteryMark(st, size: 7),
                         ),
                         Center(
                           child: Column(mainAxisSize: MainAxisSize.min, children: [

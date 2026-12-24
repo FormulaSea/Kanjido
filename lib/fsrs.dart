@@ -7,7 +7,7 @@ enum Mark { good, hard, again }
 
 /// FSRS-4.5 temel formülleriyle sadeleştirilmiş aralıklı tekrar kartı.
 class SrsCard {
-  SrsCard({required this.due, this.stability = 0, this.difficulty = 0, this.reps = 0, this.lapses = 0, this.state = CardState.learning, this.lastReview});
+  SrsCard({required this.due, this.stability = 0, this.difficulty = 0, this.reps = 0, this.lapses = 0, this.state = CardState.learning, this.lastReview, this.okDays, this.okDay, this.marked});
 
   DateTime due;
   double stability;
@@ -16,6 +16,13 @@ class SrsCard {
   int lapses;
   CardState state;
   DateTime? lastReview;
+
+  /// Kaç farklı günde hatırlandığı ve sonuncusu; eski kayıtlarda boş (bkz. Mastery).
+  int? okDays;
+  String? okDay;
+
+  /// Elle "biliyorum": 1 zaten destedeydi, 2 kartı bu işaret oluşturdu.
+  int? marked;
 
   factory SrsCard.fresh(DateTime now) => SrsCard(due: now);
 
@@ -27,6 +34,9 @@ class SrsCard {
         'l': lapses,
         'st': state.index,
         if (lastReview != null) 'lr': lastReview!.toIso8601String(),
+        if (okDays != null) 'ok': okDays,
+        if (okDay != null) 'od': okDay,
+        if (marked != null) 'mk': marked,
       };
 
   factory SrsCard.fromJson(Map<String, dynamic> j) => SrsCard(
@@ -37,9 +47,12 @@ class SrsCard {
         lapses: j['l'] as int,
         state: CardState.values[j['st'] as int],
         lastReview: j['lr'] == null ? null : DateTime.parse(j['lr'] as String),
+        okDays: j['ok'] as int?,
+        okDay: j['od'] as String?,
+        marked: j['mk'] as int?,
       );
 
-  SrsCard copy() => SrsCard(due: due, stability: stability, difficulty: difficulty, reps: reps, lapses: lapses, state: state, lastReview: lastReview);
+  SrsCard copy() => SrsCard(due: due, stability: stability, difficulty: difficulty, reps: reps, lapses: lapses, state: state, lastReview: lastReview, okDays: okDays, okDay: okDay, marked: marked);
 }
 
 class Fsrs {
@@ -66,7 +79,8 @@ class Fsrs {
     final g = _grade(mark);
     final elapsed = c.lastReview == null ? 0.0 : now.difference(c.lastReview!).inMinutes / 1440.0;
 
-    if (c.reps == 0) {
+    final first = c.reps == 0;
+    if (first) {
       c.stability = w[g - 1];
       c.difficulty = _d0(g);
     } else {
@@ -91,7 +105,7 @@ class Fsrs {
       c.due = now.add(const Duration(minutes: 6));
     } else {
       c.state = CardState.review;
-      c.due = now.add(Duration(days: _interval(c.stability)));
+      c.due = now.add(Duration(days: first ? 1 : _interval(c.stability))); // ilk dersten sonra ertesi gün yeniden sorulur
     }
     return c;
   }

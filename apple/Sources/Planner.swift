@@ -17,8 +17,8 @@ enum Planner {
 
     /// Öğretim sırası puanı (düşük = önce): sıklık, çizgi sayısı, bilinenlerle kelime/cümle kurabilme.
     static func score(_ k: Kanji, _ known: Set<String>) -> Double {
-        let word = Db.words.contains { w in w.k.contains(k.c) && w.k.allSatisfy { $0 == k.c || known.contains($0) } }
-        let sentence = Db.sentences.contains { s in s.k.contains(k.c) && s.k.allSatisfy { $0 == k.c || known.contains($0) } }
+        let word = Db.wordsFor(k.c).contains { w in w.k.allSatisfy { $0 == k.c || known.contains($0) } }
+        let sentence = Db.sentencesFor(k.c).contains { s in s.k.allSatisfy { $0 == k.c || known.contains($0) } }
         return Double(k.fr) + Double(k.st) * 8 - (word ? 120 : 0) - (sentence ? 80 : 0)
     }
 
@@ -54,7 +54,7 @@ enum Planner {
     static func newCountToday(dailyNew: Int, due: Int, recent: [Int]) -> (Int, String?) {
         var n = dailyNew
         var note: String? = nil
-        let stop = max(40, dailyNew * 8), slow = max(20, dailyNew * 4)
+        let stop = max(40, dailyNew * 8), slow = max(20, dailyNew * 5)
         if due >= stop {
             n = 0
             note = "\(due) tekrar birikmiş: bugün yeni kanji yok, önce tekrar."

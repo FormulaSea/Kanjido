@@ -156,6 +156,13 @@ struct SessionView: View {
                 .padding(24)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .glassCard(34)
+            Button("Zaten biliyorum") {
+                guard let s = store.skipInSession(k.c) else { return }
+                ses = s
+                let rest = kanji(s)
+                if rest.isEmpty { go(.review) } else { i = min(idx, rest.count - 1) }
+            }
+            .buttonStyle(GlassButtonStyle(ink: th.ink, expand: true))
             HStack(spacing: 10) {
                 if idx > 0 {
                     Button("Önceki") { i = idx - 1 }.buttonStyle(GlassButtonStyle(ink: th.ink, big: true))
@@ -231,6 +238,10 @@ struct SessionView: View {
                     stat("\(reviewed)", "tekrar", th)
                     stat(quizScore.map { "\($0)" } ?? "—", "doğru cevap", th)
                 }
+                if !list.isEmpty {
+                    Text("Yeni kanjiler yarın tekrar sorulacak. Üç farklı günde hatırladığın kanji \"biliniyor\" olur.")
+                        .font(.system(size: 14)).foregroundStyle(th.muted)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(26)
@@ -266,7 +277,7 @@ struct ProfileView: View {
 
     var body: some View {
         let th = store.theme
-        let learned = levels.reduce(0) { $0 + store.learnedIn($1.lv) }
+        let learned = levels.reduce(0) { $0 + store.knownIn($1.lv) }
         NavigationStack {
             Form {
                 Section {
@@ -300,7 +311,7 @@ struct ProfileView: View {
                     }
                     .padding(.vertical, 6)
                     HStack(spacing: 0) {
-                        stat("\(learned)", "öğrenilen kanji", th)
+                        stat("\(learned)", "bilinen kanji", th)
                         stat("\(store.s.cards.count)", "destedeki kart", th)
                         stat("\(store.s.writing.count)", "yazılan kanji", th)
                         stat("\(store.s.days.count)", "çalışılan gün", th)

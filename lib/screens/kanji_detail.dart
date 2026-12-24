@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data.dart';
+import '../mastery.dart';
 import '../speech.dart';
 import '../state.dart';
 import '../theme.dart';
@@ -141,6 +142,43 @@ class _KanjiLessonState extends State<KanjiLesson> {
   }
 }
 
+/// Kanjinin hangi ustalık aşamasında olduğu, sıradaki aşama ve "biliyorum" düğmesi.
+class MasteryPanel extends StatelessWidget {
+  const MasteryPanel({super.key, required this.char});
+  final String char;
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context);
+    final t = app.t;
+    final st = app.status(char);
+    final card = app.cards[char];
+    final marked = card?.marked != null;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Row(children: [
+        MasteryMark(st, size: 10),
+        const SizedBox(width: 8),
+        Text(st.label, style: S.text(t.ink, 16, weight: FontWeight.w600)),
+      ]),
+      const SizedBox(height: 8),
+      Row(children: [
+        for (var i = 1; i < KanjiStatus.values.length; i++) ...[
+          if (i > 1) const SizedBox(width: 4),
+          Expanded(
+            child: Container(height: 5, decoration: BoxDecoration(color: i <= st.index ? (st.isKnown ? t.p.ok : t.p.warn) : t.soft, borderRadius: BorderRadius.circular(3))),
+          ),
+        ],
+      ]),
+      const SizedBox(height: 8),
+      Text(Mastery.hint(card, app.writing[char]), style: S.text(t.muted, 14)),
+      if (marked || !st.isKnown) ...[
+        const SizedBox(height: 12),
+        GlassButton(marked ? 'Biliyorum işaretini kaldır' : 'Bunu biliyorum', expand: true, onTap: () => app.setKnown([char], !marked)),
+      ],
+    ]);
+  }
+}
+
 class KanjiDetailScreen extends StatelessWidget {
   const KanjiDetailScreen({super.key, required this.char});
   final String char;
@@ -157,6 +195,8 @@ class KanjiDetailScreen extends StatelessWidget {
               padding: const EdgeInsets.all(24),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 KanjiLesson(kanji: k, autoplay: true),
+                const SizedBox(height: 20),
+                MasteryPanel(char: char),
                 if (Db.strokes(char) != null) ...[
                   const SizedBox(height: 20),
                   TintButton('Kendin yaz', icon: Icons.edit_outlined, big: true, expand: true, onTap: () {

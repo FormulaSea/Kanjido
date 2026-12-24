@@ -142,6 +142,7 @@ class Db {
       final m = <String, List<Sentence>>{};
       for (final s in sentences) {
         for (final k in s.k.toSet()) {
+          if (s.lv < (get(k)?.lv ?? 5)) continue; // kanjinin seviyesinden zor cümle gösterilmez
           (m[k] ??= []).add(s);
         }
       }
@@ -156,6 +157,7 @@ class Db {
       final m = <String, List<Word>>{};
       for (final w in words) {
         for (final k in w.k.toSet()) {
+          if (w.lv < (get(k)?.lv ?? 5)) continue;
           (m[k] ??= []).add(w);
         }
       }

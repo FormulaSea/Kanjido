@@ -5,11 +5,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'data.dart';
 import 'fsrs.dart';
+import 'mastery.dart';
 import 'planner.dart';
 import 'speech.dart';
 import 'theme.dart';
-
-enum KanjiStatus { fresh, review, learned }
 
 enum SessionStep { learn, write, review, quiz, done }
 
@@ -134,9 +133,38 @@ class AppState extends ChangeNotifier {
 
   // ---------- İlerleme ----------
   KanjiStatus status(String c) {
-    final card = cards[c];
-    if (card == null) return KanjiStatus.fresh;
-    return card.state == CardState.review ? KanjiStatus.learned : KanjiStatus.review;
+    return Mastery.of(cards[c], writing[c]);
+  }
+
+  /// "Bunu biliyorum" işaretini koyar ya da kaldırır (Seviyeler, kanji detayı, ders).
+  void setKnown(Iterable<String> chars, bool known) => update((s) {
+        final now = DateTime.now();
+        for (final c in chars) {
+          final card = s.cards[c];
+          if (known) {
+            if (!s.status(c).isKnown) s.cards[c] = Mastery.mark(card, c, now);
+          } else if (card?.marked == 2) {
+            s.cards.remove(c); // işaretten önceki hâli: hiç çalışılmamış
+          } else if (card != null && card.marked != null) {
+            card.marked = null;
+            card.due = now;
+          }
+        }
+      });
+
+  /// Derste "Zaten biliyorum": kanjiyi işaretler, yerine sıradaki yeni kanjiyi koyar.
+  void skipInSession(String c) {
+    final ses = session;
+    if (ses == null) return;
+    final i = ses.kanji.indexOf(c);
+    if (i < 0) return;
+    final next = Planner.nextNew({...known, ...ses.kanji}, level, 1).firstOrNull;
+    if (next == null) {
+      ses.kanji.removeAt(i);
+    } else {
+      ses.kanji[i] = next;
+    }
+    setKnown([c], true);
   }
 
   List<String> dueChars([DateTime? now]) {
@@ -145,7 +173,11 @@ class AppState extends ChangeNotifier {
     return list.map((e) => e.key).toList();
   }
 
-  int learnedIn(int lv) => Db.ofLevel(lv).where((k) => status(k.c) == KanjiStatus.learned).length;
+  /// Bilinen (elle işaretlenenler dahil) kanji sayısı.
+  int knownIn(int lv) => Db.ofLevel(lv).where((k) => status(k.c).isKnown).length;
+
+  /// Çalışılmaya başlanmış ama henüz bilinmeyenler.
+  int learningIn(int lv) => Db.ofLevel(lv).where((k) => cards.containsKey(k.c) && !status(k.c).isKnown).length;
 
   void introduce(Iterable<String> chars) => update((s) {
         for (final c in chars) {
@@ -155,18 +187,33 @@ class AppState extends ChangeNotifier {
 
   void review(String c, Mark mark) => update((s) {
         final now = DateTime.now();
-        s.cards[c] = Fsrs.next(s.cards[c] ?? SrsCard.fresh(now), mark, now);
+        final old = (s.cards[c] ?? SrsCard.fresh(now)).copy();
+        old.okDays = Mastery.okDays(old); // eski kayıt: tahmin, kart değişmeden önce sabitlenir
+        if (mark == Mark.again) Mastery.miss(old);
+        final card = Fsrs.next(old, mark, now);
+        if (mark == Mark.good) Mastery.success(card, dayKey(now));
+        s.cards[c] = card;
         s.recent.add(mark.index);
         if (s.recent.length > 40) s.recent.removeAt(0);
         _bumpDay();
       });
 
-  /// Testte yanlış: kart hemen tekrar destesine döner (aralık bozulmaz).
+  /// Testte doğru: bugün hatırlandı sayılır (aralık değişmez).
+  void strong(Iterable<String> chars) => update((s) {
+        for (final c in chars) {
+          final card = s.cards[c];
+          if (card != null) Mastery.success(card, dayKey(DateTime.now()));
+        }
+      });
+
+  /// Testte yanlış: kart hemen tekrar destesine döner, ustalık bir basamak iner.
   void weak(Iterable<String> chars) => update((s) {
         final now = DateTime.now();
         for (final c in chars) {
           final card = s.cards[c];
-          if (card != null && card.due.isAfter(now)) card.due = now;
+          if (card == null) continue;
+          Mastery.miss(card);
+          if (card.due.isAfter(now)) card.due = now;
         }
       });
 
@@ -208,7 +255,7 @@ class AppState extends ChangeNotifier {
     }
     if (out.length < 4) {
       for (final c in cards.keys) {
-        if (!writing.containsKey(c)) add(c, WriteReason.unwritten);
+        if (!writing.containsKey(c) && cards[c]!.marked == null) add(c, WriteReason.unwritten);
       }
     }
     if (out.isEmpty) {

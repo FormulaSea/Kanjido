@@ -53,7 +53,12 @@ class _QuizRunnerState extends State<QuizRunner> {
     });
     final app = AppScope.read(context);
     // Yanlış cevaplanan kanji tekrar destesine hemen geri döner.
-    if (o != q.answer) app.weak(q.kanji.split(''));
+    // Doğru cevap ustalık için o günü sayar.
+    if (o != q.answer) {
+      app.weak(q.kanji.split(''));
+    } else {
+      app.strong(q.kanji.split(''));
+    }
     app.touchDay();
     final k = Db.get(q.kanji);
     if (app.autoSpeak && q.type == QType.meaning && k != null) Speech.say(Speech.primaryReading(k), context: context);

@@ -24,8 +24,10 @@ enum Demo {
         for (i, c) in first.enumerated() {
             var card = SrsCard(due: now)
             if i < 5 { card = Fsrs.next(card, .good, now.addingTimeInterval(-86400 * 3)) ; card.due = now.addingTimeInterval(-60) }
+            if i < 2 { card.okDays = 3; card.stability = 12 } else if i < 4 { card.okDays = 2 }
             s.cards[c] = card
         }
+        for c in Planner.nextNew(Set(s.cards.keys), 5, 6) { s.cards[c] = Mastery.mark(nil, c, now) }
         for d in 0..<7 { s.days[dayKey(now.addingTimeInterval(-86400 * Double(d)))] = 12 }
         return s
     }

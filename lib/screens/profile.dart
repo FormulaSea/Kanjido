@@ -35,7 +35,7 @@ class ProfileScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
     final t = app.t;
-    final learned = levels.fold<int>(0, (a, l) => a + app.learnedIn(l.lv));
+    final learned = levels.fold<int>(0, (a, l) => a + app.knownIn(l.lv));
 
     Widget section(String title, List<Widget> children) => Padding(
           padding: const EdgeInsets.only(top: 18),
@@ -119,7 +119,7 @@ class ProfileScreen extends StatelessWidget {
             Divider(height: 1, color: t.ink.withValues(alpha: 0.12)),
             const SizedBox(height: 12),
             Row(children: [
-              stat('$learned', 'öğrenilen kanji'),
+              stat('$learned', 'bilinen kanji'),
               stat('${app.cards.length}', 'destedeki kart'),
               stat('${app.writing.length}', 'yazılan kanji'),
               stat('${app.days.length}', 'çalışılan gün'),

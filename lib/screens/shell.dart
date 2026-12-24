@@ -49,7 +49,7 @@ class RootView extends StatelessWidget {
       valueListenable: Nav.tab,
       builder: (context, tab, _) {
         final list = Db.ofLevel(app.level);
-        final progress = list.isEmpty ? 0.0 : app.learnedIn(app.level) / list.length;
+        final progress = list.isEmpty ? 0.0 : app.knownIn(app.level) / list.length;
         final onToday = tab == AppTab.today || !app.onboarded;
         return Scaffold(
           backgroundColor: t.p.bg,

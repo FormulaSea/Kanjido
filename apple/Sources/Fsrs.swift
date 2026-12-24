@@ -13,6 +13,12 @@ struct SrsCard: Codable, Hashable {
     var lapses: Int = 0
     var state: CardState = .learning
     var lastReview: Date? = nil
+    // Aşağıdakiler isteğe bağlı: eski kayıtlarda yoklar ve kayıt yine açılmalı (bkz. Mastery).
+    /// Kaç farklı günde hatırlandığı ve sonuncusu.
+    var okDays: Int? = nil
+    var okDay: String? = nil
+    /// Elle "biliyorum": 1 zaten destedeydi, 2 kartı bu işaret oluşturdu.
+    var marked: Int? = nil
 }
 
 enum Fsrs {
@@ -45,7 +51,8 @@ enum Fsrs {
         let g = grade(mark)
         let elapsed = c.lastReview.map { now.timeIntervalSince($0) / 86400 } ?? 0
 
-        if c.reps == 0 {
+        let first = c.reps == 0
+        if first {
             c.stability = w[g - 1]
             c.difficulty = d0(g)
         } else {
@@ -70,7 +77,7 @@ enum Fsrs {
             c.due = now.addingTimeInterval(360)
         } else {
             c.state = .review
-            c.due = now.addingTimeInterval(Double(interval(c.stability)) * 86400)
+            c.due = now.addingTimeInterval(Double(first ? 1 : interval(c.stability)) * 86400) // ilk dersten sonra ertesi gün yeniden sorulur
         }
         return c
     }

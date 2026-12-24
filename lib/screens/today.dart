@@ -105,7 +105,7 @@ class _Stats extends StatelessWidget {
     final app = AppScope.of(context);
     final t = app.t;
     final list = Db.ofLevel(app.level);
-    final pct = list.isEmpty ? 0.0 : app.learnedIn(app.level) / list.length;
+    final pct = list.isEmpty ? 0.0 : app.knownIn(app.level) / list.length;
     final queue = app.writingQueue(max: 6);
     return Row(children: [
       Expanded(
@@ -122,7 +122,7 @@ class _Stats extends StatelessWidget {
                 const SizedBox(height: 6),
                 Text('%${(pct * 100).round()}', style: S.title(t.ink, 30)),
                 const SizedBox(height: 8),
-                ClipRRect(borderRadius: BorderRadius.circular(3), child: LinearProgressIndicator(value: pct, minHeight: 5, backgroundColor: t.soft, color: t.accent)),
+                MasteryBar(known: app.knownIn(app.level), learning: app.learningIn(app.level), total: list.length),
               ]),
             ),
           ),

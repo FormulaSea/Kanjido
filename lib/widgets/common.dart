@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../mastery.dart';
 import '../state.dart';
 import '../theme.dart';
 import 'avatar.dart';
@@ -101,6 +102,48 @@ class Kicker extends StatelessWidget {
       Text(text.replaceAll('i', 'İ').toUpperCase(), style: S.mono(t.accent, size: 12, bold: true).copyWith(letterSpacing: 1)),
       if (jp != null) ...[const SizedBox(width: 8), Text(jp!, style: S.mincho(t.muted, size: 12))],
     ]);
+  }
+}
+
+/// Ustalık işareti: boş halka → turuncu → yeşil halka → yeşil → yıldız.
+class MasteryMark extends StatelessWidget {
+  const MasteryMark(this.status, {super.key, this.size = 8});
+  final KanjiStatus status;
+  final double size;
+  @override
+  Widget build(BuildContext context) {
+    final t = AppScope.of(context).t;
+    return switch (status) {
+      KanjiStatus.fresh => Dot(t.muted.withValues(alpha: 0.6), hollow: true, size: size),
+      KanjiStatus.learning => Dot(t.p.warn, size: size),
+      KanjiStatus.firm => Dot(t.p.ok, hollow: true, size: size),
+      KanjiStatus.known => Dot(t.p.ok, size: size),
+      KanjiStatus.master => Icon(Icons.star_rounded, size: size + 6, color: t.accent),
+    };
+  }
+}
+
+/// İki katmanlı ilerleme: dolu kısım bilinenler, soluk kısım öğrenilmekte olanlar.
+class MasteryBar extends StatelessWidget {
+  const MasteryBar({super.key, required this.known, required this.learning, required this.total, this.height = 5});
+  final int known, learning, total;
+  final double height;
+  @override
+  Widget build(BuildContext context) {
+    final t = AppScope.of(context).t;
+    double f(int n) => total == 0 ? 0 : (n / total).clamp(0.0, 1.0).toDouble();
+    Widget part(double w, Color c) => FractionallySizedBox(alignment: Alignment.centerLeft, widthFactor: w, heightFactor: 1, child: ColoredBox(color: c));
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(height / 2 + 1),
+      child: SizedBox(
+        height: height,
+        child: Stack(fit: StackFit.expand, children: [
+          ColoredBox(color: t.soft),
+          part(f(known + learning), t.accent.withValues(alpha: 0.35)),
+          part(f(known), t.accent),
+        ]),
+      ),
+    );
   }
 }
 

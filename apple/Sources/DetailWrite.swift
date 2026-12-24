@@ -104,6 +104,7 @@ struct KanjiDetailView: View {
                 VStack(alignment: .leading, spacing: 20) {
                     if let k = Db.get(char) {
                         KanjiLesson(k: k, autoplay: true)
+                        MasteryPanel(char: char)
                         if Db.hasStrokes(char) {
                             Button {
                                 nav.writeChars = [char]

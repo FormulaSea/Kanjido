@@ -1,7 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanjido/data.dart';
 import 'package:kanjido/fsrs.dart';
+import 'package:kanjido/mastery.dart';
 import 'package:kanjido/planner.dart';
+import 'package:kanjido/state.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:kanjido/svg_path.dart';
 
 void main() {
@@ -26,6 +29,83 @@ void main() {
     final lapse = Fsrs.next(good, Mark.again, good.due);
     expect(lapse.state, CardState.relearning);
     expect(lapse.lapses, 1);
+  });
+
+  test('ustalık: tek ders yetmez, üç ayrı gün gerekir', () {
+    var now = DateTime(2026, 1, 1, 9);
+    var card = SrsCard.fresh(now);
+    void good() {
+      card = Fsrs.next(card, Mark.good, now);
+      Mastery.success(card, dayKey(now));
+    }
+
+    good();
+    good(); // aynı gün ikinci kez: gün sayısı artmaz
+    expect(Mastery.okDays(card), 1);
+    expect(Mastery.of(card, null), KanjiStatus.learning);
+    now = card.due;
+    good();
+    expect(Mastery.of(card, null), KanjiStatus.firm);
+    now = card.due;
+    good();
+    expect(Mastery.of(card, null), KanjiStatus.known);
+    expect(now.difference(DateTime(2026, 1, 1)).inDays, inInclusiveRange(4, 30));
+    for (var i = 0; i < 4; i++) {
+      now = card.due;
+      good();
+    }
+    expect(Mastery.of(card, null), KanjiStatus.known, reason: 'yazmadan usta olunmaz');
+    expect(Mastery.of(card, Fsrs.next(SrsCard.fresh(now), Mark.good, now)), KanjiStatus.master);
+    Mastery.miss(card);
+    expect(Mastery.of(Fsrs.next(card, Mark.again, now), null).isKnown, isFalse);
+  });
+
+  test('ustalık: eski sürümde tek dersle öğrenilmiş sayılan kart geri iner', () {
+    final old = SrsCard.fromJson({'due': '2026-01-05T09:00:00', 's': 3.7, 'd': 5.1, 'r': 1, 'l': 0, 'st': CardState.review.index});
+    expect(Mastery.of(old, null), KanjiStatus.learning);
+  });
+
+  test('biliyorum işareti: konur, kaydedilir, kaldırılır, unutulunca düşer', () async {
+    SharedPreferences.setMockInitialValues({});
+    final s = await AppState.load();
+    s.setKnown(['会', '日'], true);
+    expect(s.status('会'), KanjiStatus.known);
+    expect(s.dueChars(), isEmpty);
+    expect(Planner.nextNew(s.known, 5, 79), isNot(contains('日')));
+    expect(s.writingQueue().map((e) => e.$1), isNot(contains('日')));
+    final again = await AppState.load();
+    expect(again.status('会'), KanjiStatus.known);
+    s.setKnown(['会'], false);
+    expect(s.status('会'), KanjiStatus.fresh);
+    s.review('日', Mark.again);
+    expect(s.status('日'), KanjiStatus.learning);
+    // Destede olan kart: işaret kalkınca ilerlemesi durur.
+    s.introduce(['人']);
+    s.review('人', Mark.good);
+    s.setKnown(['人'], true);
+    expect(s.status('人'), KanjiStatus.known);
+    s.setKnown(['人'], false);
+    expect(s.status('人'), KanjiStatus.learning);
+  });
+
+  test('derste zaten biliyorum: yerine yeni kanji gelir', () async {
+    SharedPreferences.setMockInitialValues({});
+    final s = await AppState.load();
+    final ses = s.todaySession();
+    final c = ses.kanji.first, n = ses.kanji.length;
+    s.skipInSession(c);
+    expect(s.session!.kanji, isNot(contains(c)));
+    expect(s.session!.kanji.toSet().length, n);
+    expect(s.status(c), KanjiStatus.known);
+  });
+
+  test('N4 içeriği tam ve seviyeyi aşmaz', () {
+    for (final k in Db.kanji.where((k) => k.lv >= 4)) {
+      expect(k.tr, isNotEmpty, reason: k.c);
+      expect(Db.wordsFor(k.c), isNotEmpty, reason: k.c);
+      expect(Db.sentencesFor(k.c).length, greaterThanOrEqualTo(2), reason: k.c);
+      expect(Db.sentencesFor(k.c).every((s) => s.lv >= k.lv), isTrue, reason: k.c);
+    }
   });
 
   test('çizgi kontrolü: doğru çizgi kabul, ters çizgi ret', () {
@@ -68,7 +148,7 @@ void main() {
   test('test soruları geçerli (tüm seviye)', () {
     var n = 0;
     for (var seed = 0; seed < 40; seed++) {
-      for (final q in QuizBuilder(seed).build(5, count: 10)) {
+      for (final q in [...QuizBuilder(seed).build(5, count: 10), ...QuizBuilder(seed).build(4, count: 10)]) {
         n++;
         checkQuestion(q);
       }

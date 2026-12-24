@@ -230,6 +230,17 @@ class _SessionScreenState extends State<SessionScreen> {
       const SizedBox(height: 16),
       Glass(radius: 34, padding: const EdgeInsets.all(24), child: KanjiLesson(key: ValueKey(k.c), kanji: k, autoplay: true, compact: true)),
       const SizedBox(height: 16),
+      GlassButton('Zaten biliyorum', expand: true, onTap: () {
+        final app = AppScope.read(context);
+        app.skipInSession(k.c);
+        if (_kanji.isEmpty) {
+          _go(SessionStep.review);
+          return;
+        }
+        setState(() => _i = idx.clamp(0, _kanji.length - 1).toInt());
+        if (_scroll.hasClients) _scroll.jumpTo(0);
+      }),
+      const SizedBox(height: 10),
       Row(children: [
         if (idx > 0) ...[GlassButton('Önceki', big: true, onTap: () => setState(() => _i = idx - 1)), const SizedBox(width: 10)],
         Expanded(
@@ -351,6 +362,10 @@ class _SessionScreenState extends State<SessionScreen> {
             stat('$_reviewed', 'tekrar'),
             stat(_quizScore == null ? '—' : '$_quizScore', 'doğru cevap'),
           ]),
+          if (list.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            Text('Yeni kanjiler yarın tekrar sorulacak. Üç farklı günde hatırladığın kanji "biliniyor" olur.', style: S.text(t.muted, 14)),
+          ],
         ]),
       ),
       const SizedBox(height: 16),
