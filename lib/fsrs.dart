@@ -24,7 +24,7 @@ class SrsCard {
   /// Elle "biliyorum": 1 zaten destedeydi, 2 kartı bu işaret oluşturdu.
   int? marked;
 
-  factory SrsCard.fresh(DateTime now) => SrsCard(due: now);
+  factory SrsCard.fresh(DateTime now) => SrsCard(due: now, okDays: 0);
 
   Map<String, dynamic> toJson() => {
         'due': due.toIso8601String(),

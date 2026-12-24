@@ -149,6 +149,8 @@ void main() {
     expect(state.status('日'), KanjiStatus.known);
     await tap(tester, find.text('日'));
     expect(state.status('日'), KanjiStatus.fresh);
+    await tester.drag(find.byType(CustomScrollView).last, const Offset(0, 3000)); // başa dön
+    await tester.pumpAndSettle();
     await tap(tester, find.text('Tümünü biliyorum'));
     await tap(tester, find.text('İşaretle'));
     expect(state.knownIn(5), 79);
