@@ -27,8 +27,8 @@ class Kanji {
 }
 
 class Word {
-  Word(this.id, this.w, this.r, this.tr, this.k);
-  final int id;
+  Word(this.id, this.w, this.r, this.tr, this.lv, this.k);
+  final int id, lv;
   final String w, r, tr;
   final List<String> k;
 }
@@ -116,7 +116,7 @@ class Db {
     final w = await read('words.json') as List;
     words = w.map((e) {
       final m = e as Map<String, dynamic>;
-      return Word(m['id'] as int, m['w'] as String, m['r'] as String, m['tr'] as String, List<String>.from(m['k'] as List));
+      return Word(m['id'] as int, m['w'] as String, m['r'] as String, m['tr'] as String, m['lv'] as int, List<String>.from(m['k'] as List));
     }).toList();
     final se = await read('sentences.json') as List;
     sentences = se.map((e) {

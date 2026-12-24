@@ -20,6 +20,7 @@ struct Word: Codable, Hashable {
     let w: String
     let r: String
     let tr: String
+    let lv: Int
     let k: [String]
 }
 
