@@ -1,7 +1,12 @@
 name: iOS (Swift) IPA
 
-# Asıl derleme Codemagic'te (codemagic.yaml). Burası yedek: yalnızca elle başlatılır.
 on:
+  push:
+    branches: [android-flutter]
+    paths:
+      - 'apple/**'
+      - 'assets/data/**'
+      - '.github/workflows/ios-swift.yml'
   workflow_dispatch:
     inputs:
       screens:
@@ -64,7 +69,7 @@ jobs:
 
   # Simülatörde açılış ve ekran görüntüsü denetimi: yalnızca elle istenirse.
   screens:
-    if: inputs.screens
+    if: inputs.screens || contains(github.event.head_commit.message, '[screens]')
     runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4

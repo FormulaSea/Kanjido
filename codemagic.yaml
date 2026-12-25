@@ -1,3 +1,4 @@
+# YEDEK: asıl derleme GitHub Actions'ta. Kendiliğinden başlamaz, Codemagic'te elle çalıştırılır.
 # Kanjidō derlemeleri (Codemagic, kişisel hesap: ayda 500 ücretsiz macOS M2 dakikası).
 # Uygulama ayarlarında "kanjido" adlı değişken grubu gerekir (ikisi de Secret):
 #   RELEASES_TOKEN           FormulaSea-Releases-Repo için Contents: Read and write yetkili token
@@ -16,20 +17,6 @@ workflows:
       cache_paths:
         - ~/.gradle/caches
         - ~/.pub-cache
-    triggering:
-      events:
-        - push
-      branch_patterns:
-        - pattern: android-flutter
-      cancel_previous_builds: true
-    when:
-      changeset:
-        includes:
-          - '.'
-        excludes:
-          - 'apple/**'
-          - '.github/**'
-          - '**/*.md'
     scripts:
       - name: Gizli değerler ve yapı numarası
         script: |
@@ -76,18 +63,6 @@ workflows:
       xcode: latest
       groups:
         - kanjido
-    triggering:
-      events:
-        - push
-      branch_patterns:
-        - pattern: android-flutter
-      cancel_previous_builds: true
-    when:
-      changeset:
-        includes:
-          - 'apple/**'
-          - 'assets/data/**'
-          - 'codemagic.yaml'
     scripts:
       - name: Gizli değer ve yapı numarası
         script: |

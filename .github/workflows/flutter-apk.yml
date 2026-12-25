@@ -1,7 +1,13 @@
 name: Flutter APK
 
-# Asıl derleme Codemagic'te (codemagic.yaml). Burası yedek: yalnızca elle başlatılır.
 on:
+  push:
+    branches: [android-flutter]
+    paths-ignore:
+      - 'apple/**'
+      - '.github/workflows/ios-swift.yml'
+      - 'tool/make_source.py'
+      - 'codemagic.yaml'
   workflow_dispatch:
 
 permissions:
