@@ -75,11 +75,16 @@ enum Lookup {
     }
 
     /// Bütün kelimeler, satır satır ve okunuş sırasıyla.
-    static let sections: [(row: String, words: [Word])] = {
+    struct Row {
+        let row: String
+        let words: [Word]
+    }
+
+    static let sections: [Row] = {
         let g = Dictionary(grouping: Db.words) { rowIndex($0.r) }
-        return rows.indices.compactMap { i in
+        return rows.indices.compactMap { i -> Row? in
             guard let list = g[i] else { return nil }
-            return (rows[i], list.sorted { $0.r != $1.r ? $0.r < $1.r : $0.id < $1.id })
+            return Row(row: rows[i], words: list.sorted { $0.r != $1.r ? $0.r < $1.r : $0.id < $1.id })
         }
     }()
 
@@ -102,7 +107,8 @@ enum Lookup {
 
         /// Küçük olan daha iyi; nil eşleşme yok.
         func score(_ q: String, _ lq: String) -> Int? {
-            if written == q || readings.contains(q) || latin.contains(lq) || parts.contains(q) { return 0 }
+            if written == q || readings.contains(q) || parts.contains(q) { return 0 }
+            if latin.contains(lq) { return 1 }
             if written.hasPrefix(q) || readings.contains(where: { $0.hasPrefix(q) }) { return 1 }
             if parts.contains(where: { $0.hasPrefix(q) }) { return 2 }
             if written.contains(q) || q.contains(written) { return 3 }
@@ -114,7 +120,7 @@ enum Lookup {
     }
 
     private static let wordEntries: [Entry] = Db.words.enumerated().map { Entry($0.offset, $0.element.w, [$0.element.r], $0.element.tr, $0.element.lv) }
-    private static let kanjiEntries: [Entry] = Db.kanji.enumerated().map { i, k in
+    private static let kanjiEntries: [Entry] = Db.kanji.enumerated().map { i, k -> Entry in
         let readings = (k.on + k.kun).map { toHiragana(Db.cleanReading($0)) }
         let meaning = ([k.meaning] + (k.tr == nil ? [] : k.en)).joined(separator: ", ")
         return Entry(i, k.c, readings, meaning, k.lv)
@@ -277,7 +283,7 @@ struct LookupView: View {
             if isOpen {
                 VStack(alignment: .leading, spacing: 10) {
                     if let s = Lookup.example(w) {
-                        Ruby(segments: s.s, size: 19, furigana: store.s.furigana)
+                        Ruby(segs: s.s, size: 19)
                         Text(s.tr).font(.system(size: 14, design: .serif)).italic().foregroundStyle(th.muted)
                     }
                     FlowLayout(spacing: 8, lineSpacing: 8) {

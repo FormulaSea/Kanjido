@@ -168,7 +168,8 @@ class _Entry<T> {
 
   /// Küçük olan daha iyi; null eşleşme yok.
   int? score(String q, String lq) {
-    if (written == q || readings.contains(q) || latin.contains(lq) || parts.contains(q)) return 0;
+    if (written == q || readings.contains(q) || parts.contains(q)) return 0;
+    if (latin.contains(lq)) return 1;
     if (written.startsWith(q) || readings.any((r) => r.startsWith(q))) return 1;
     if (parts.any((p) => p.startsWith(q))) return 2;
     if (written.contains(q) || q.contains(written)) return 3;
