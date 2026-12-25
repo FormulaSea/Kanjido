@@ -12,6 +12,7 @@ import '../widgets/common.dart';
 import '../widgets/glass.dart';
 import '../widgets/kanji_strokes.dart';
 import '../widgets/readings.dart';
+import 'lookup_screen.dart';
 import 'shell.dart';
 
 enum WriteMode { watch, guided, free }
@@ -416,16 +417,6 @@ class _WriteScreenState extends State<WriteScreen> {
       radius: 30,
       padding: const EdgeInsets.all(20),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        if (reason != null) ...[
-          Container(
-            height: 26,
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            alignment: Alignment.center,
-            decoration: BoxDecoration(color: t.accent, borderRadius: BorderRadius.circular(999)),
-            child: Text(reason.title, style: S.text(Colors.white, 12, weight: FontWeight.w600)),
-          ),
-          const SizedBox(height: 12),
-        ],
         Row(children: [
           Text(k.c, style: S.kanji(t.ink, 64).copyWith(height: 1.1)),
           const SizedBox(width: 14),
@@ -436,6 +427,14 @@ class _WriteScreenState extends State<WriteScreen> {
               Text('N${k.lv} · ${k.st} çizgi', style: S.text(t.muted, 13)),
             ]),
           ),
+          if (reason != null) ...[
+            const SizedBox(width: 10),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(color: t.accent, borderRadius: BorderRadius.circular(999)),
+              child: Text(reason.title, style: S.text(Colors.white, 12, weight: FontWeight.w600)),
+            ),
+          ],
         ]),
         const SizedBox(height: 12),
         Readings(kanji: k, maxKun: 2, maxOn: 2),
@@ -558,6 +557,8 @@ class _WriteScreenState extends State<WriteScreen> {
         Text('${idx + 1} / ${queue.length}', style: S.mono(t.muted, size: 13)),
         const SizedBox(width: 12),
         SizedBox(width: 330, child: _modeBar(t)),
+        const SizedBox(width: 12),
+        IconGlassButton(icon: Icons.search, label: 'Dizin: kelime ara', size: 44, onTap: () => Navigator.of(context).push(route(const LookupScreen()))),
       ]),
       const SizedBox(height: 14),
       Expanded(

@@ -478,7 +478,8 @@ class Segments<T> extends StatelessWidget {
           ),
         ),
     ]);
-    if (glass) return Glass(stadium: true, shadow: false, padding: const EdgeInsets.all(4), child: row);
-    return Container(padding: const EdgeInsets.all(3), decoration: BoxDecoration(color: t.soft, borderRadius: BorderRadius.circular(999)), child: row);
+    final box = Container(padding: EdgeInsets.all(glass ? 4 : 3), decoration: BoxDecoration(color: t.soft, borderRadius: BorderRadius.circular(999)), child: row);
+    // Camın üstüne de koyu zemin: seçili beyaz parça beyaz camda kaybolmasın.
+    return glass ? Glass(stadium: true, shadow: false, child: box) : box;
   }
 }

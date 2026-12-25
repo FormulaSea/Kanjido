@@ -119,7 +119,7 @@ class _ReviewDeckState extends State<ReviewDeck> {
                   Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                     Dot(m == Mark.good ? Colors.white : color),
                     const SizedBox(width: 6),
-                    Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: S.text(m == Mark.good ? Colors.white : t.ink, 15, weight: FontWeight.w600))),
+                    Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1, style: S.text(m == Mark.good ? Colors.white : t.ink, 15, weight: FontWeight.w600)))),
                   ]),
                   const SizedBox(height: 3),
                   Opacity(opacity: 0.75, child: Text(Fsrs.formatWait(card, m, now), style: S.mono(m == Mark.good ? Colors.white : t.ink, size: 12))),
@@ -146,7 +146,7 @@ class _ReviewDeckState extends State<ReviewDeck> {
             Divider(height: 20, color: t.ink.withValues(alpha: 0.12)),
             Text(k.meaning, textAlign: TextAlign.center, style: S.title(t.ink, 26)),
             const SizedBox(height: 10),
-            Readings(kanji: k),
+            Readings(kanji: k, center: true),
             if (word != null) ...[
               const SizedBox(height: 10),
               Tap(

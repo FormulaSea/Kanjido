@@ -7,7 +7,8 @@ import '../theme.dart';
 
 /// Kanjinin okunuşları hiragana olarak; her biri dokununca seslendirilir.
 class Readings extends StatelessWidget {
-  const Readings({super.key, required this.kanji, this.big = false, this.maxKun = 3, this.maxOn = 2});
+  const Readings({super.key, required this.kanji, this.big = false, this.maxKun = 3, this.maxOn = 2, this.center = false});
+  final bool center;
   final Kanji kanji;
   final bool big;
   final int maxKun, maxOn;
@@ -43,7 +44,7 @@ class Readings extends StatelessWidget {
           ),
         );
 
-    return Wrap(spacing: 7, runSpacing: 7, crossAxisAlignment: WrapCrossAlignment.center, children: [
+    return Wrap(alignment: center ? WrapAlignment.center : WrapAlignment.start, spacing: 7, runSpacing: 7, crossAxisAlignment: WrapCrossAlignment.center, children: [
       Semantics(
         button: true,
         label: '${k.c} okunuşunu dinle: $primary',

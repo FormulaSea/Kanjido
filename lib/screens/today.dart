@@ -72,18 +72,21 @@ class LessonCard extends StatelessWidget {
         const SizedBox(height: 14),
         Text(headline, style: S.title(t.ink, 27)),
         const SizedBox(height: 14),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final (jp, label) in const [('学', 'Öğren'), ('書', 'Yaz'), ('復', 'Tekrar'), ('試', 'Test')])
-            Container(
-              height: 32,
-              padding: const EdgeInsets.symmetric(horizontal: 11),
+        Row(children: [
+          for (final (i, (jp, label)) in const [('学', 'Öğren'), ('書', 'Yaz'), ('復', 'Tekrar'), ('試', 'Test')].indexed) ...[
+            if (i > 0) const SizedBox(width: 8),
+            Expanded(child: Container(
+              height: 34,
+              alignment: Alignment.center,
+              padding: const EdgeInsets.symmetric(horizontal: 6),
               decoration: BoxDecoration(color: t.sel, borderRadius: BorderRadius.circular(999)),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
+              child: FittedBox(fit: BoxFit.scaleDown, child: Row(mainAxisSize: MainAxisSize.min, children: [
                 Text(jp, style: S.mincho(t.accent, size: 13)),
                 const SizedBox(width: 5),
                 Text(label, style: S.text(t.ink, 13, weight: FontWeight.w500)),
-              ]),
-            ),
+              ])),
+            )),
+          ],
         ]),
         const SizedBox(height: 20),
         TintButton(
@@ -145,9 +148,9 @@ class _Stats extends StatelessWidget {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('Yazılış', style: S.text(t.muted, 13, weight: FontWeight.w500)),
                 const SizedBox(height: 6),
-                FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text('${queue.length} bekliyor', style: S.title(t.ink, 30))),
+                FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text('${queue.length} bekliyor', maxLines: 1, softWrap: false, style: S.title(t.ink, 30))),
                 const SizedBox(height: 6),
-                Text(queue.take(5).map((e) => e.$1).join(' '), maxLines: 1, style: S.kanji(t.ink, 20)),
+                FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(queue.take(5).map((e) => e.$1).join(' '), maxLines: 1, softWrap: false, style: S.kanji(t.ink, 20))),
               ]),
             ),
           ),
@@ -186,7 +189,8 @@ class _KanjiCard extends StatelessWidget {
               height: 108,
               child: Stack(alignment: Alignment.center, children: [
                 Positioned.fill(child: CustomPaint(painter: _Enso(t.accent))),
-                Text(k.c, style: S.kanji(t.ink, 70).copyWith(height: 1.1)),
+                // Klee'nin harf kutusu aşağı kayık: halkanın tam ortasına al.
+                Transform.translate(offset: const Offset(0, -5), child: Text(k.c, style: S.kanji(t.ink, 66).copyWith(height: 1.1))),
               ]),
             ),
             const SizedBox(width: 16),

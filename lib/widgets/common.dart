@@ -193,10 +193,15 @@ class Screen extends StatelessWidget {
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   if (subtitle != null) ...[Text(subtitle!, style: S.text(t.muted, 14, weight: FontWeight.w500)), const SizedBox(height: 4)],
-                  Wrap(crossAxisAlignment: WrapCrossAlignment.end, spacing: 10, children: [
-                    Semantics(header: true, child: Text(title, style: S.title(t.ink, wide ? 34 : 28))),
-                    if (jp != null) Padding(padding: const EdgeInsets.only(bottom: 5), child: Text(jp!, style: S.mincho(t.muted, size: 15))),
-                  ]),
+                  // Başlık hep tek satır: sığmazsa Japoncasıyla birlikte küçülür.
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+                      Semantics(header: true, child: Text(title, maxLines: 1, style: S.title(t.ink, wide ? 34 : 28))),
+                      if (jp != null) ...[const SizedBox(width: 10), Text(jp!, style: S.mincho(t.muted, size: 15))],
+                    ]),
+                  ),
                 ]),
               ),
               const SizedBox(width: 12),
