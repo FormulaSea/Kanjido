@@ -405,7 +405,7 @@ class _WriteScreenState extends State<WriteScreen> {
     final k = Db.get(c)!;
     return LayoutBuilder(builder: (context, box) {
       final wide = box.maxWidth >= 900;
-      return SafeArea(bottom: false, child: wide ? _wide(k, reason, t) : _narrow(k, reason, t));
+      return wide ? SafeArea(bottom: false, child: _wide(k, reason, t)) : _narrow(k, reason, t);
     });
   }
 
@@ -460,8 +460,8 @@ class _WriteScreenState extends State<WriteScreen> {
     );
   }
 
-  Widget _modeBar(Kt t) => SizedBox(
-        width: 330,
+  Widget _modeBar(Kt t) => ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 420),
         child: Segments<WriteMode>(
           glass: true,
           value: mode,
@@ -539,8 +539,8 @@ class _WriteScreenState extends State<WriteScreen> {
         child: Stack(children: [
           Center(
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Text(c, style: S.kanji(t.ink, 28).copyWith(height: 1.1)),
-              if (r != null) Text(r.title, maxLines: 1, style: S.text(t.muted, 10, weight: FontWeight.w500)),
+              Text(c, style: S.kanji(t.ink, 27).copyWith(height: 1.15)),
+              if (r != null) Text(r.title, maxLines: 1, style: S.text(t.muted, 11, weight: FontWeight.w500)),
             ]),
           ),
           if (done.contains(c)) Positioned(top: 4, right: 4, child: Icon(Icons.check_circle, size: 15, color: t.accent)),
@@ -557,7 +557,7 @@ class _WriteScreenState extends State<WriteScreen> {
         const SizedBox(width: 12),
         Text('${idx + 1} / ${queue.length}', style: S.mono(t.muted, size: 13)),
         const SizedBox(width: 12),
-        _modeBar(t),
+        SizedBox(width: 330, child: _modeBar(t)),
       ]),
       const SizedBox(height: 14),
       Expanded(
@@ -584,25 +584,31 @@ class _WriteScreenState extends State<WriteScreen> {
   }
 
   Widget _narrow(Kanji k, WriteReason? reason, Kt t) {
-    return ListView(padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + MediaQuery.paddingOf(context).bottom), children: [
-      Center(child: _modeBar(t)),
-      const SizedBox(height: 14),
-      _info(k, reason, t),
-      const SizedBox(height: 14),
-      AspectRatio(aspectRatio: 1, child: WritingPad(pad: pad, char: k.c, mode: mode, playKey: play)),
-      const SizedBox(height: 14),
-      Center(child: FittedBox(fit: BoxFit.scaleDown, child: _toolbar(t))),
-      if (queue.length > 1) ...[
-        const SizedBox(height: 14),
-        Glass(
-          radius: 30,
-          padding: const EdgeInsets.all(12),
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(children: [for (var i = 0; i < queue.length; i++) Padding(padding: const EdgeInsets.only(right: 10), child: _tile(i, t))]),
+    return Screen(
+      title: 'Yazılış',
+      jp: '書',
+      maxWidth: 720,
+      onProfile: () => Nav.profile(context),
+      children: [
+        _modeBar(t),
+        _info(k, reason, t),
+        AspectRatio(aspectRatio: 1, child: WritingPad(pad: pad, char: k.c, mode: mode, playKey: play)),
+        Center(child: FittedBox(fit: BoxFit.scaleDown, child: _toolbar(t))),
+        if (queue.length > 1)
+          Glass(
+            radius: 30,
+            child: SizedBox(
+              height: 96,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.all(12),
+                itemCount: queue.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 10),
+                itemBuilder: (_, i) => _tile(i, t),
+              ),
+            ),
           ),
-        ),
       ],
-    ]);
+    );
   }
 }

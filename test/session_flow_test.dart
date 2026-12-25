@@ -144,7 +144,7 @@ void main() {
     await tester.pumpAndSettle();
     await tap(tester, find.text('Bilinenleri gizle'));
     expect(state.hideLearned, isTrue);
-    await tap(tester, find.text('Bildiklerimi işaretle'));
+    await tap(tester, find.text('Bildiklerimi seç'));
     await tap(tester, find.text('日'));
     expect(state.status('日'), KanjiStatus.known);
     await tap(tester, find.text('日'));
@@ -154,11 +154,11 @@ void main() {
     await tap(tester, find.text('Tümünü biliyorum'));
     await tap(tester, find.text('İşaretle'));
     expect(state.knownIn(5), 79);
-    await tap(tester, find.text('İşaretlemeyi bitir'));
+    await tap(tester, find.text('Seçimi bitir'));
     final before = state.gridTile;
-    await tap(tester, find.byIcon(Icons.zoom_in));
+    await tap(tester, find.byIcon(Icons.add));
     expect(state.gridTile, greaterThan(before));
-    await tap(tester, find.byIcon(Icons.zoom_out));
+    await tap(tester, find.byIcon(Icons.remove));
     expect(state.gridTile, before);
   });
 

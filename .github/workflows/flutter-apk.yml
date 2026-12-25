@@ -99,3 +99,24 @@ jobs:
           name: kanjido-apk
           path: build/app/outputs/flutter-apk/*.apk
           if-no-files-found: ignore
+
+  # Ekran görüntüleri (commit mesajında [screens] varsa); kayda base64 olarak yazılır.
+  shots:
+    if: contains(github.event.head_commit.message, '[screens]')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: SHOTS=1 flutter test test/shots_test.dart || true
+      - name: Yaz
+        run: |
+          pip install --quiet pillow
+          for f in build/shots/*.png; do
+            n=$(basename "$f" .png)
+            python3 -c "import sys;from PIL import Image;Image.open(sys.argv[1]).convert('RGB').save(sys.argv[2],quality=72)" "$f" "$n.jpg"
+            echo "SHOT-BEGIN $n"; base64 -w 4000 "$n.jpg"; echo "SHOT-END $n"
+          done

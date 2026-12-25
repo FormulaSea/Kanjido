@@ -36,7 +36,7 @@ class Glass extends StatelessWidget {
     final blurs = blur && !nested && (floating || scope != null);
     final fill = tint ??
         (blurs
-            ? (dark ? const Color(0x7A202229) : const Color(0x8CFFFFFF))
+            ? (dark ? const Color(0x99202229) : const Color(0xB3FFFFFF)) // okunaklılık: manzara yazının önüne geçmesin
             : nested
                 ? (dark ? const Color(0x14FFFFFF) : const Color(0x66FFFFFF))
                 : (dark ? const Color(0xC0202229) : const Color(0xC8FFFFFF)));
@@ -47,17 +47,18 @@ class Glass extends StatelessWidget {
         decoration: BoxDecoration(
           borderRadius: r,
           gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
+            // Renkli düğmede parlaklık üstten iner; yandan gelince bir ucu soluk görünüyordu.
+            begin: tint != null ? Alignment.topCenter : Alignment.topLeft,
+            end: tint != null ? Alignment.bottomCenter : Alignment.bottomRight,
             colors: [
-              Colors.white.withValues(alpha: tint != null ? 0.18 : (dark ? 0.10 : 0.35)),
+              Colors.white.withValues(alpha: tint != null ? 0.12 : (dark ? 0.10 : 0.35)),
               Colors.white.withValues(alpha: 0),
               Colors.white.withValues(alpha: 0),
-              Colors.white.withValues(alpha: tint != null ? 0.06 : (dark ? 0.04 : 0.15)),
+              Colors.white.withValues(alpha: tint != null ? 0 : (dark ? 0.04 : 0.15)),
             ],
             stops: const [0, 0.35, 0.7, 1],
           ),
-          border: Border.all(color: Colors.white.withValues(alpha: tint != null ? 0.30 : (dark ? 0.16 : 0.75)), width: 1),
+          border: Border.all(color: Colors.white.withValues(alpha: tint != null ? 0.20 : (dark ? 0.16 : 0.75)), width: 1),
         ),
         child: _InGlass(child: padding == null ? child : Padding(padding: padding!, child: child)),
       ),
@@ -67,7 +68,7 @@ class Glass extends StatelessWidget {
         borderRadius: r,
         child: floating
             ? BackdropFilter(filter: _filter, child: surface)
-            : Stack(children: [Positioned.fill(child: _BackdropSlice(scope: scope!)), surface]),
+            : Stack(fit: StackFit.passthrough, children: [Positioned.fill(child: _BackdropSlice(scope: scope!)), surface]),
       );
     }
     return DecoratedBox(
@@ -327,7 +328,6 @@ class TintButton extends StatelessWidget {
                 child: Container(
                   height: big ? 54 : 46,
                   padding: EdgeInsets.symmetric(horizontal: big ? 28 : 20),
-                  alignment: Alignment.center,
                   child: content,
                 ),
               ),
@@ -367,7 +367,6 @@ class GlassButton extends StatelessWidget {
                 child: Container(
                   height: big ? 54 : 46,
                   padding: EdgeInsets.symmetric(horizontal: big ? 24 : 18),
-                  alignment: Alignment.center,
                   child: Row(mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
                     if (icon != null) ...[Icon(icon, size: 18, color: t.ink), const SizedBox(width: 8)],
                     Flexible(child: Text(label, overflow: TextOverflow.ellipsis, style: S.text(t.ink, big ? 17 : 15, weight: FontWeight.w500))),

@@ -167,21 +167,21 @@ class S {
   static TextStyle big(Color c) => TextStyle(fontFamily: F.display, fontWeight: FontWeight.w500, fontSize: 28, height: 1.15, letterSpacing: -0.56, color: c, fontFamilyFallback: F.fallback);
   static TextStyle section(Color c) => TextStyle(fontFamily: F.display, fontWeight: FontWeight.w500, fontSize: 22, height: 1.2, letterSpacing: -0.33, color: c);
   static TextStyle sub(Color c) => TextStyle(fontFamily: F.display, fontWeight: FontWeight.w500, fontSize: 18, height: 1.3, letterSpacing: -0.18, color: c);
-  static TextStyle body(Color c) => TextStyle(fontFamily: F.sans, fontSize: 13.5, height: 1.45, color: c, fontFamilyFallback: F.fallback);
-  static TextStyle strong(Color c) => TextStyle(fontFamily: F.sans, fontWeight: FontWeight.w600, fontSize: 13.5, height: 1.45, color: c, fontFamilyFallback: F.fallback);
-  static TextStyle meta(Color c) => TextStyle(fontFamily: F.sans, fontWeight: FontWeight.w500, fontSize: 13, height: 1.45, color: c, fontFamilyFallback: F.fallback);
-  static TextStyle label(Color c) => TextStyle(fontFamily: F.sans, fontWeight: FontWeight.w500, fontSize: 12, height: 1.4, color: c, fontFamilyFallback: F.fallback);
-  static TextStyle nav(Color c, bool on) => TextStyle(fontFamily: F.sans, fontWeight: on ? FontWeight.w600 : FontWeight.w500, fontSize: 11, height: 1.15, color: c);
+  static TextStyle body(Color c) => TextStyle(letterSpacing: 0, fontFamily: F.sans, fontSize: 13.5, height: 1.45, color: c, fontFamilyFallback: F.fallback);
+  static TextStyle strong(Color c) => TextStyle(letterSpacing: 0, fontFamily: F.sans, fontWeight: FontWeight.w600, fontSize: 13.5, height: 1.45, color: c, fontFamilyFallback: F.fallback);
+  static TextStyle meta(Color c) => TextStyle(letterSpacing: 0, fontFamily: F.sans, fontWeight: FontWeight.w500, fontSize: 13, height: 1.45, color: c, fontFamilyFallback: F.fallback);
+  static TextStyle label(Color c) => TextStyle(letterSpacing: 0, fontFamily: F.sans, fontWeight: FontWeight.w500, fontSize: 12, height: 1.4, color: c, fontFamilyFallback: F.fallback);
+  static TextStyle nav(Color c, bool on) => TextStyle(letterSpacing: 0, fontFamily: F.sans, fontWeight: on ? FontWeight.w600 : FontWeight.w500, fontSize: 11, height: 1.15, color: c);
   static TextStyle kicker(Color c) => TextStyle(fontFamily: F.mono, fontWeight: FontWeight.w500, fontSize: 12, height: 1.4, letterSpacing: 0.48, color: c);
   static TextStyle mono(Color c, {double size = 12, bool bold = false}) =>
-      TextStyle(fontFamily: F.mono, fontWeight: bold ? FontWeight.w600 : FontWeight.w500, fontSize: size, height: 1.4, color: c);
-  static TextStyle serif(Color c) => TextStyle(fontFamily: F.serif, fontSize: 17, height: 1.6, color: c);
-  static TextStyle serifItalic(Color c) => TextStyle(fontFamily: F.serif, fontStyle: FontStyle.italic, fontSize: 14.5, height: 1.45, color: c);
+      TextStyle(letterSpacing: 0, fontFamily: F.mono, fontWeight: bold ? FontWeight.w600 : FontWeight.w500, fontSize: size, height: 1.4, color: c);
+  static TextStyle serif(Color c) => TextStyle(letterSpacing: 0, fontFamily: F.serif, fontSize: 17, height: 1.6, color: c);
+  static TextStyle serifItalic(Color c) => TextStyle(letterSpacing: 0, fontFamily: F.serif, fontStyle: FontStyle.italic, fontSize: 14.5, height: 1.45, color: c);
   static TextStyle jp(Color c, {double size = 15, bool bold = false}) =>
-      TextStyle(fontFamily: F.jp, fontWeight: bold ? FontWeight.w700 : FontWeight.w400, fontSize: size, height: 1.45, color: c);
-  static TextStyle kanji(Color c, double size) => TextStyle(fontFamily: F.kanji, fontWeight: FontWeight.w600, fontSize: size, height: 1.25, color: c);
+      TextStyle(letterSpacing: 0, fontFamily: F.jp, fontWeight: bold ? FontWeight.w700 : FontWeight.w400, fontSize: size, height: 1.45, color: c);
+  static TextStyle kanji(Color c, double size) => TextStyle(letterSpacing: 0, fontFamily: F.kanji, fontWeight: FontWeight.w600, fontSize: size, height: 1.25, color: c);
   /// iOS'taki sistem başlık yazısına karşılık.
   static TextStyle title(Color c, double size) => TextStyle(fontFamily: F.display, fontWeight: FontWeight.w600, fontSize: size, height: 1.15, letterSpacing: -0.02 * size, color: c, fontFamilyFallback: F.fallback);
-  static TextStyle text(Color c, double size, {FontWeight weight = FontWeight.w400}) => TextStyle(fontFamily: F.sans, fontWeight: weight, fontSize: size, height: 1.35, color: c, fontFamilyFallback: F.fallback);
-  static TextStyle mincho(Color c, {double size = 12}) => TextStyle(fontFamily: F.mincho, fontWeight: FontWeight.w600, fontSize: size, height: 1.3, color: c);
+  static TextStyle text(Color c, double size, {FontWeight weight = FontWeight.w400}) => TextStyle(letterSpacing: 0, fontFamily: F.sans, fontWeight: weight, fontSize: size, height: 1.35, color: c, fontFamilyFallback: F.fallback);
+  static TextStyle mincho(Color c, {double size = 12}) => TextStyle(letterSpacing: 0, fontFamily: F.mincho, fontWeight: FontWeight.w600, fontSize: size, height: 1.3, color: c);
 }

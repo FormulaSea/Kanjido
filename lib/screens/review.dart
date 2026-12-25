@@ -131,9 +131,9 @@ class _ReviewDeckState extends State<ReviewDeck> {
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
-        Text('${_idx + 1} / ${_queue.length}', style: S.mono(t.muted, size: 13, bold: true)),
+        Text('${_idx + 1} / ${_queue.length}', style: S.text(t.ink, 14, weight: FontWeight.w600)),
         const SizedBox(width: 10),
-        Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(3), child: LinearProgressIndicator(value: _idx / _queue.length, minHeight: 4, backgroundColor: t.soft, color: t.accent))),
+        Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(3), child: LinearProgressIndicator(value: _idx / _queue.length, minHeight: 6, backgroundColor: t.soft, color: t.accent))),
       ]),
       const SizedBox(height: 16),
       Glass(

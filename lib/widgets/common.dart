@@ -126,14 +126,14 @@ class MasteryMark extends StatelessWidget {
 
 /// İki katmanlı ilerleme: dolu kısım bilinenler, soluk kısım öğrenilmekte olanlar.
 class MasteryBar extends StatelessWidget {
-  const MasteryBar({super.key, required this.known, required this.learning, required this.total, this.height = 5});
+  const MasteryBar({super.key, required this.known, required this.learning, required this.total, this.height = 6});
   final int known, learning, total;
   final double height;
   @override
   Widget build(BuildContext context) {
     final t = AppScope.of(context).t;
     double f(int n) => total == 0 ? 0 : (n / total).clamp(0.0, 1.0).toDouble();
-    Widget part(double w, Color c) => FractionallySizedBox(alignment: Alignment.centerLeft, widthFactor: w, heightFactor: 1, child: ColoredBox(color: c));
+    Widget part(double w, Color c) => FractionallySizedBox(alignment: Alignment.centerLeft, widthFactor: w, heightFactor: 1, child: DecoratedBox(decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(height))));
     return ClipRRect(
       borderRadius: BorderRadius.circular(height / 2 + 1),
       child: SizedBox(
@@ -189,11 +189,10 @@ class Screen extends StatelessWidget {
           SliverPadding(
             padding: EdgeInsets.fromLTRB(side, wide ? 24 : 8, side, tail == null ? bottom : 12),
             sliver: SliverList.list(children: [
-            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  if (subtitle != null) Text(subtitle!, style: S.text(t.muted, 14, weight: FontWeight.w500)),
-                  const SizedBox(height: 4),
+                  if (subtitle != null) ...[Text(subtitle!, style: S.text(t.muted, 14, weight: FontWeight.w500)), const SizedBox(height: 4)],
                   Wrap(crossAxisAlignment: WrapCrossAlignment.end, spacing: 10, children: [
                     Semantics(header: true, child: Text(title, style: S.title(t.ink, wide ? 34 : 28))),
                     if (jp != null) Padding(padding: const EdgeInsets.only(bottom: 5), child: Text(jp!, style: S.mincho(t.muted, size: 15))),

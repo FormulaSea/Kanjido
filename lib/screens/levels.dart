@@ -98,9 +98,18 @@ class _LevelsScreenState extends State<LevelsScreen> {
             onTap: onTap,
             label: label,
             radius: 999,
-            child: Container(width: 44, height: 40, decoration: BoxDecoration(color: t.soft, borderRadius: BorderRadius.circular(999)), child: Icon(icon, size: 20, color: t.ink)),
+            child: Container(height: 40, decoration: BoxDecoration(color: t.soft, borderRadius: BorderRadius.circular(999)), child: Icon(icon, size: 20, color: t.ink)),
           ),
         );
+
+    Widget pair(Widget a, Widget? b) => Row(children: [
+          Expanded(child: a),
+          if (b != null) ...[const SizedBox(width: 10), Expanded(child: b)],
+        ]);
+    Widget labelled(String label, Widget child) => Row(children: [
+          SizedBox(width: 62, child: Text(label, style: S.text(t.muted, 14))),
+          Expanded(child: child),
+        ]);
 
     // İki parmakla büyütme bütün sayfada; ızgara tembel çizilir (N1'de 1232 kanji).
     return Listener(
@@ -123,60 +132,58 @@ class _LevelsScreenState extends State<LevelsScreen> {
                 Text(levels.firstWhere((l) => l.lv == level).name, style: S.text(t.ink, 16, weight: FontWeight.w600)),
                 const SizedBox(width: 6),
                 Expanded(child: Text('· $learned / ${list.length} biliniyor', style: S.text(t.muted, 14))),
-                Text('%${(pct * 100).round()}', style: S.mono(t.ink, size: 14, bold: true)),
+                Text('%${(pct * 100).round()}', style: S.text(t.ink, 15, weight: FontWeight.w600)),
               ]),
               const SizedBox(height: 10),
               MasteryBar(known: learned, learning: learning, total: list.length),
               const SizedBox(height: 14),
-              Wrap(spacing: 10, runSpacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                TintButton('N$level testi', onTap: () => Navigator.of(context).push(route(QuizScreen(level: level), fullscreen: true))),
-                if (level != app.level) GlassButton('Bu seviyeyi çalış', onTap: () => app.update((s) => s.level = level)),
-                for (final s in KanjiStatus.values) legend(s),
-              ]),
-              const SizedBox(height: 14),
-              Wrap(spacing: 10, runSpacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                Pill(
-                  _marking ? 'İşaretlemeyi bitir' : 'Bildiklerimi işaretle',
-                  icon: _marking ? Icons.check : Icons.playlist_add_check,
-                  selected: _marking,
-                  onTap: () => setState(() => _marking = !_marking),
+              Wrap(spacing: 12, runSpacing: 6, children: [for (final s in KanjiStatus.values) legend(s)]),
+              const SizedBox(height: 16),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 480),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    pair(
+                      TintButton('N$level testi', expand: true, onTap: () => Navigator.of(context).push(route(QuizScreen(level: level), fullscreen: true))),
+                      level == app.level ? null : GlassButton('Bu seviyeyi çalış', expand: true, onTap: () => app.update((s) => s.level = level)),
+                    ),
+                    const SizedBox(height: 10),
+                    pair(
+                      Pill(
+                        _marking ? 'Seçimi bitir' : 'Bildiklerimi seç',
+                        icon: _marking ? Icons.check : Icons.playlist_add_check,
+                        selected: _marking,
+                        expand: true,
+                        onTap: () => setState(() => _marking = !_marking),
+                      ),
+                      _marking
+                          ? Pill('Tümünü biliyorum', selected: false, expand: true, onTap: learned < list.length ? () => _markAll(app, level) : null)
+                          : Pill(
+                              app.hideLearned ? 'Bilinenleri göster' : 'Bilinenleri gizle',
+                              icon: app.hideLearned ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+                              selected: app.hideLearned,
+                              expand: true,
+                              onTap: () => app.update((s) => s.hideLearned = !s.hideLearned),
+                            ),
+                    ),
+                    if (_marking) ...[
+                      const SizedBox(height: 8),
+                      Text('Bildiğin kanjilere dokun. İşareti kaldırmak için yeniden dokun.', style: S.text(t.muted, 13)),
+                    ],
+                    const SizedBox(height: 12),
+                    labelled('Okunuş', Segments<int>(value: app.gridReading, options: const [(0, 'Kapalı'), (1, 'かな'), (2, 'Romaji')], onChanged: (v) => app.update((s) => s.gridReading = v))),
+                    const SizedBox(height: 10),
+                    labelled(
+                      'Kare',
+                      pair(
+                        zoom(Icons.remove, 'Kareleri küçült', app.gridTile <= 44 ? null : () => app.update((s) => s.gridTile = (s.gridTile - 12).clamp(44.0, 160.0).toDouble())),
+                        zoom(Icons.add, 'Kareleri büyüt', app.gridTile >= 160 ? null : () => app.update((s) => s.gridTile = (s.gridTile + 12).clamp(44.0, 160.0).toDouble())),
+                      ),
+                    ),
+                  ]),
                 ),
-                if (_marking && learned < list.length) GlassButton('Tümünü biliyorum', onTap: () => _markAll(app, level)),
-              ]),
-              if (_marking) ...[
-                const SizedBox(height: 8),
-                Text('Bildiğin kanjilere dokun. İşareti kaldırmak için yeniden dokun.', style: S.text(t.muted, 13)),
-              ],
-              const SizedBox(height: 14),
-              Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                Flexible(
-                  child: Pill(
-                  app.hideLearned ? 'Bilinenler gizli ($learned)' : 'Bilinenleri gizle',
-                  icon: app.hideLearned ? Icons.visibility_off_outlined : Icons.visibility_outlined,
-                  selected: app.hideLearned,
-                  onTap: () => app.update((s) => s.hideLearned = !s.hideLearned),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Row(mainAxisSize: MainAxisSize.min, children: [
-                  Text('Kare', style: S.text(t.muted, 13)),
-                  const SizedBox(width: 8),
-                  zoom(Icons.zoom_out, 'Kareleri küçült', app.gridTile <= 44 ? null : () => app.update((s) => s.gridTile = (s.gridTile - 12).clamp(44.0, 160.0).toDouble())),
-                  const SizedBox(width: 8),
-                  zoom(Icons.zoom_in, 'Kareleri büyüt', app.gridTile >= 160 ? null : () => app.update((s) => s.gridTile = (s.gridTile + 12).clamp(44.0, 160.0).toDouble())),
-                ]),
-              ]),
-              const SizedBox(height: 12),
-              Row(children: [
-                Text('Okunuş', style: S.text(t.muted, 13)),
-                const SizedBox(width: 10),
-                Flexible(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 280),
-                    child: Segments<int>(value: app.gridReading, options: const [(0, 'Kapalı'), (1, 'かな'), (2, 'Romaji')], onChanged: (v) => app.update((s) => s.gridReading = v)),
-                  ),
-                ),
-              ]),
+              ),
               if (shown.isEmpty)
                 Padding(padding: const EdgeInsets.only(top: 18, bottom: 4), child: Text('Bu seviyedeki bütün kanjileri biliyorsun.', style: S.text(t.muted, 15))),
             ]),
@@ -228,7 +235,7 @@ class _LevelsScreenState extends State<LevelsScreen> {
                             if (tile >= 58)
                               Padding(
                                 padding: const EdgeInsets.symmetric(horizontal: 4),
-                                child: Text(k.shortMeaning, maxLines: 1, overflow: TextOverflow.ellipsis, style: S.text(t.muted, (tile * 0.155).clamp(9.0, 14.0).toDouble())),
+                                child: Text(k.shortMeaning, maxLines: 1, overflow: TextOverflow.ellipsis, style: S.text(t.muted, (tile * 0.165).clamp(10.0, 14.0).toDouble())),
                               ),
                           ]),
                         ),

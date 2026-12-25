@@ -90,6 +90,7 @@ class LessonCard extends StatelessWidget {
           done ? 'Özeti gör' : (ses == null ? 'Başla' : 'Devam et'),
           icon: done ? Icons.check : Icons.play_arrow_rounded,
           big: true,
+          expand: true,
           onTap: () => Navigator.of(context).push(route(const SessionScreen(), fullscreen: true)),
         ),
       ]),
@@ -107,7 +108,8 @@ class _Stats extends StatelessWidget {
     final list = Db.ofLevel(app.level);
     final pct = list.isEmpty ? 0.0 : app.knownIn(app.level) / list.length;
     final queue = app.writingQueue(max: 6);
-    return Row(children: [
+    return IntrinsicHeight(
+      child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Expanded(
         child: Glass(
           radius: 26,
@@ -121,6 +123,8 @@ class _Stats extends StatelessWidget {
                 Text('N${app.level} · ${levels.firstWhere((l) => l.lv == app.level).name}', style: S.text(t.muted, 13, weight: FontWeight.w500)),
                 const SizedBox(height: 6),
                 Text('%${(pct * 100).round()}', style: S.title(t.ink, 30)),
+                const SizedBox(height: 6),
+                Text('${app.learningIn(app.level)} öğreniliyor', maxLines: 1, overflow: TextOverflow.ellipsis, style: S.text(t.muted, 13)),
                 const SizedBox(height: 8),
                 MasteryBar(known: app.knownIn(app.level), learning: app.learningIn(app.level), total: list.length),
               ]),
@@ -142,14 +146,15 @@ class _Stats extends StatelessWidget {
                 Text('Yazılış', style: S.text(t.muted, 13, weight: FontWeight.w500)),
                 const SizedBox(height: 6),
                 FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text('${queue.length} bekliyor', style: S.title(t.ink, 30))),
-                const SizedBox(height: 2),
-                Text(queue.take(5).map((e) => e.$1).join(' '), maxLines: 1, style: S.kanji(t.ink, 17)),
+                const SizedBox(height: 6),
+                Text(queue.take(5).map((e) => e.$1).join(' '), maxLines: 1, style: S.kanji(t.ink, 20)),
               ]),
             ),
           ),
         ),
       ),
-    ]);
+    ]),
+    );
   }
 }
 

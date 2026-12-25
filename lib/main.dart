@@ -16,13 +16,12 @@ Future<void> main() async {
 String? _themeKey;
 ThemeData? _theme;
 
-/// iOS sürümüyle aynı yaylanan kaydırma. Android'in esneme efekti içeriği büyütüp
-/// kartların bulanık arka planını kaydırıyordu; yaylanma ise gerçek kaydırma olduğu için
-/// kartlar arka planla hizalı kalır.
+/// Uçta duran kaydırma: ekrana sığan sayfa hiç kaymaz, uzun sayfa sınırını aşmaz.
+/// Android'in esneme efekti kapalı; içeriği büyütüp bulanık arka planı kaydırıyordu.
 class _Scroll extends MaterialScrollBehavior {
   const _Scroll();
   @override
-  ScrollPhysics getScrollPhysics(BuildContext context) => const BouncingScrollPhysics();
+  ScrollPhysics getScrollPhysics(BuildContext context) => const ClampingScrollPhysics();
   @override
   Widget buildOverscrollIndicator(BuildContext context, Widget child, ScrollableDetails details) => child;
 }
