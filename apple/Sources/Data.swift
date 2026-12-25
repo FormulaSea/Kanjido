@@ -10,6 +10,8 @@ struct Kanji: Codable, Hashable {
     let kun: [String]
     let en: [String]
     let tr: String?
+    /// Elle seçilmiş ana okunuş (content/primary-readings.json).
+    let rd: String?
 
     var meaning: String { tr ?? en.joined(separator: ", ").lowercased() }
     var shortMeaning: String { meaning.components(separatedBy: ",").first ?? meaning }
@@ -154,6 +156,7 @@ enum Db {
 
     /// Kanjinin en temel okunuşu: tek başına kelimesi, yoksa kun, yoksa on.
     static func primaryReading(_ k: Kanji) -> String {
+        if let rd = k.rd { return rd }
         if let solo = words.first(where: { $0.w == k.c }) { return solo.r }
         if let kun = k.kun.first(where: { !$0.hasPrefix("-") && !$0.hasSuffix("-") }) { return cleanReading(kun) }
         if let on = k.on.first { return toHiragana(on) }

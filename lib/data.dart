@@ -5,11 +5,14 @@ import 'dart:math';
 import 'package:flutter/services.dart' show rootBundle;
 
 class Kanji {
-  Kanji(this.c, this.lv, this.st, this.fr, this.on, this.kun, this.en, this.tr);
+  Kanji(this.c, this.lv, this.st, this.fr, this.on, this.kun, this.en, this.tr, [this.rd]);
   final String c;
   final int lv, st, fr;
   final List<String> on, kun, en;
   final String? tr;
+
+  /// Elle seçilmiş ana okunuş (content/primary-readings.json).
+  final String? rd;
 
   String get meaning => tr ?? en.join(', ').toLowerCase();
   String get shortMeaning => meaning.split(',').first;
@@ -23,6 +26,7 @@ class Kanji {
         List<String>.from(j['kun'] as List),
         List<String>.from(j['en'] as List),
         j['tr'] as String?,
+        j['rd'] as String?,
       );
 }
 

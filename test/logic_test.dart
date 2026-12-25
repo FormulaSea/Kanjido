@@ -109,6 +109,11 @@ void main() {
     }
   });
 
+  test('ana okunuş: sayılar ve yaygın kanjiler', () {
+    String r(String c) => Lookup.readingOf(Db.get(c)!).$1;
+    expect([for (final c in '一三五百万気毎'.split('')) r(c)], ['いち', 'さん', 'ご', 'ひゃく', 'まん', 'き', 'まい']);
+  });
+
   test('dizin: Türkçe, kana, kanji ve romaji ile bulur', () {
     expect(Lookup.romaji('がっこう'), 'gakkou');
     expect(Lookup.romaji('しゅっぱつ'), 'shuppatsu');

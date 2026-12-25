@@ -38,6 +38,7 @@ const isKanji = (c) => /[一-鿿㐀-䶿]/.test(c);
 // ---------- 1. Kanji listesi ----------
 const raw = JSON.parse(await cachedFetch(KANJI_DATA_URL, path.join(CACHE, 'kanji.json')));
 const trMeanings = JSON.parse(fs.readFileSync(path.join(ROOT, 'content', 'tr-meanings.json'), 'utf8'));
+const primaryReadings = JSON.parse(fs.readFileSync(path.join(ROOT, 'content', 'primary-readings.json'), 'utf8'));
 
 const kanji = {};
 for (const [ch, v] of Object.entries(raw)) {
@@ -51,6 +52,7 @@ for (const [ch, v] of Object.entries(raw)) {
     kun: (v.readings_kun ?? []).map((r) => r.replace(/\./g, '')),
     en: (v.meanings ?? []).slice(0, 4),
     tr: trMeanings[ch] ?? null,
+    ...(primaryReadings[ch] ? { rd: primaryReadings[ch] } : {}),
   };
 }
 const levelOf = (ch) => kanji[ch]?.lv ?? 0; // 0 = JLPT dışı

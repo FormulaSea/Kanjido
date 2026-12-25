@@ -47,6 +47,7 @@ class Speech {
 
   /// Kanjinin en temel okunuşu (hiragana): tek başına kelimesi, yoksa kun, yoksa on.
   static String primaryReading(Kanji k) {
+    if (k.rd != null) return k.rd!; // elle seçilmiş (content/primary-readings.json)
     final solo = Db.words.where((w) => w.w == k.c).firstOrNull;
     if (solo != null) return solo.r;
     final kun = k.kun.where((r) => !r.startsWith('-') && !r.endsWith('-')).firstOrNull;
