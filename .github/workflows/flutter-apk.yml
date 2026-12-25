@@ -111,7 +111,7 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get
-      - run: SHOTS=1 flutter test test/shots_test.dart || true
+      - run: SHOTS=1 flutter test test/shots.dart || true
       - name: Yaz
         run: |
           pip install --quiet pillow

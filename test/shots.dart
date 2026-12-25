@@ -66,7 +66,7 @@ void main() {
       s.autoSpeak = false;
       s.themeId = theme;
       s.background = bg;
-      s.days = {dayKey(now): 12};
+      s.days[dayKey(now)] = 12;
     });
     final list = Planner.nextNew({}, 5, 23);
     state.introduce(list);
