@@ -45,22 +45,46 @@ enum Lookup {
         return out
     }
 
-    private static let foldMap: [Character: Character] = ["ı": "i", "ş": "s", "ç": "c", "ğ": "g", "ü": "u", "ö": "o", "â": "a", "î": "i", "û": "u", "ō": "o", "ū": "u", "’": "'"]
+    private static let foldMap: [Unicode.Scalar: Unicode.Scalar] = ["ı": "i", "ş": "s", "ç": "c", "ğ": "g", "ü": "u", "ö": "o", "â": "a", "î": "i", "û": "u", "ō": "o", "ū": "u", "’": "'"]
 
     /// Büyük/küçük harf, Türkçe işaret ve katakana farkını yok sayar.
     static func fold(_ s: String) -> String {
         let t = s.trimmingCharacters(in: .whitespacesAndNewlines)
             .replacingOccurrences(of: "İ", with: "i").replacingOccurrences(of: "I", with: "i").lowercased()
-        return String(toHiragana(t).map { foldMap[$0] ?? $0 })
+        var out = String.UnicodeScalarView()
+        for u in toHiragana(t).precomposedStringWithCanonicalMapping.unicodeScalars { out.append(u.value < 128 ? u : (foldMap[u] ?? u)) }
+        return String(out)
     }
 
+    private static let looseRules: [([UInt8], [UInt8])] = [("si", "shi"), ("tch", "cch"), ("tti", "cchi"), ("ti", "chi"), ("tu", "tsu"), ("ou", "o"), ("oo", "o"), ("uu", "u")]
+        .map { (Array($0.0.utf8), Array($0.1.utf8)) }
+
     /// Yazım farklarını eşitler: toukyou = tōkyō = tokyo, si = shi, matti = matchi.
+    /// Binlerce okunuş için çağrılır; bu yüzden bayt dizisi üzerinde çalışır.
     static func loose(_ r: String) -> String {
-        var s = r.filter { !$0.isWhitespace && $0 != "'" && $0 != "-" }
-        for (a, b) in [("si", "shi"), ("tch", "cch"), ("tti", "cchi"), ("ti", "chi"), ("tu", "tsu"), ("ou", "o"), ("oo", "o"), ("uu", "u")] {
-            s = s.replacingOccurrences(of: a, with: b)
+        var b = r.utf8.filter { $0 != 32 && $0 != 39 && $0 != 45 }
+        for (from, to) in looseRules {
+            var out: [UInt8] = []
+            out.reserveCapacity(b.count + 4)
+            var i = 0
+            while i < b.count {
+                if i + from.count <= b.count && b[i] == from[0] && b[i + 1] == from[1] && (from.count == 2 || b[i + 2] == from[2]) {
+                    out.append(contentsOf: to)
+                    i += from.count
+                } else {
+                    out.append(b[i])
+                    i += 1
+                }
+            }
+            b = out
         }
-        return s
+        return String(decoding: b, as: UTF8.self)
+    }
+
+    /// Arama dizinini önceden kurar ki ilk harfte beklenmesin (arka planda çağrılır).
+    static func warm() {
+        _ = wordEntries.count
+        _ = kanjiEntries.count
     }
 
     private static var readingCache: [String: (kana: String, latin: String)] = [:]
@@ -173,6 +197,7 @@ struct LookupView: View {
     @State private var row: String? = nil
     @State private var open: Int? = nil
     @State private var detail: CharID? = nil
+    @State private var found: (words: [Word], kanji: [Kanji])? = nil
 
     var body: some View {
         let th = store.theme
@@ -209,6 +234,16 @@ struct LookupView: View {
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Kapat") { dismiss() } } }
         }
         .foregroundStyle(th.ink)
+        .task(id: text) {
+            let q = text
+            if q.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                found = nil
+                await Task.detached(priority: .userInitiated) { Lookup.warm() }.value
+                return
+            }
+            let r = await Task.detached(priority: .userInitiated) { Lookup.search(q) }.value
+            if !Task.isCancelled { found = r }
+        }
         .sheet(item: $detail) { item in
             KanjiDetailView(char: item.id, onWrite: { dismiss() }).environmentObject(store).environmentObject(nav)
         }
@@ -219,8 +254,8 @@ struct LookupView: View {
     }
 
     @ViewBuilder private func results(_ query: String, _ th: Theme) -> some View {
-        let r = Lookup.search(query)
-        if r.words.isEmpty && r.kanji.isEmpty {
+        let r = found ?? ([], [])
+        if found != nil && r.words.isEmpty && r.kanji.isEmpty {
             Text("\"\(query)\" için sonuç yok.").font(.system(size: 15)).foregroundStyle(th.muted).frame(maxWidth: .infinity).padding(32)
         }
         if !r.words.isEmpty {
