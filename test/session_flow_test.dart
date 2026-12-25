@@ -195,4 +195,17 @@ void main() {
     expect(find.text('Şimdi güncelle'), findsOneWidget);
     expect(find.textContaining('22 MB'), findsOneWidget);
   });
+
+  testWidgets('dizin: arama, satır filtresi, kelimeden kanjiye', (tester) async {
+    await boot(tester, const Size(720, 1520), 2);
+    await tap(tester, find.byIcon(Icons.search));
+    await tap(tester, find.text('か'));
+    expect(find.textContaining('あう ·'), findsNothing);
+    await tester.enterText(find.byType(TextField), 'sirket');
+    await tester.pumpAndSettle();
+    await tap(tester, find.text('会社'));
+    await tap(tester, find.textContaining('会  '));
+    expect(find.text('Kanji detayı'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

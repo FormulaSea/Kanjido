@@ -39,6 +39,8 @@ struct Saved: Codable {
     var background = "mountain"
     var hideLearned = false
     var gridTile: Double = 68
+    /// Seviye karelerindeki okunuş: 0 kapalı, 1 hiragana, 2 romaji.
+    var gridReading: Int = 1
     var cards: [String: SrsCard] = [:]
     var writing: [String: SrsCard] = [:]
     var recent: [Int] = []
@@ -46,7 +48,7 @@ struct Saved: Codable {
     var session: SessionData? = nil
 
     enum CodingKeys: String, CodingKey {
-        case name, themeId, accent, dailyNew, furigana, level, autoSpeak, speechRate, penSize, avatar, background, hideLearned, gridTile, cards, writing, recent, days, session
+        case name, themeId, accent, dailyNew, furigana, level, autoSpeak, speechRate, penSize, avatar, background, hideLearned, gridTile, gridReading, cards, writing, recent, days, session
     }
 
     init() {}
@@ -67,6 +69,7 @@ struct Saved: Codable {
         background = try c.decodeIfPresent(String.self, forKey: .background) ?? background
         hideLearned = try c.decodeIfPresent(Bool.self, forKey: .hideLearned) ?? hideLearned
         gridTile = try c.decodeIfPresent(Double.self, forKey: .gridTile) ?? gridTile
+        gridReading = try c.decodeIfPresent(Int.self, forKey: .gridReading) ?? gridReading
         cards = (try? c.decodeIfPresent([String: SrsCard].self, forKey: .cards)) ?? cards
         writing = (try? c.decodeIfPresent([String: SrsCard].self, forKey: .writing)) ?? writing
         recent = (try? c.decodeIfPresent([Int].self, forKey: .recent)) ?? recent
@@ -347,6 +350,7 @@ final class Nav: ObservableObject {
     @Published var detail: CharID? = nil
     @Published var showSession = false
     @Published var showProfile = false
+    @Published var showLookup = false
     @Published var writeChars: [String]? = nil
 
     init() {
@@ -360,5 +364,6 @@ final class Nav: ObservableObject {
         if let c = Demo.value("-detail") { detail = CharID(id: c) }
         showSession = Demo.has("-session")
         showProfile = Demo.has("-profile")
+        showLookup = Demo.has("-lookup")
     }
 }

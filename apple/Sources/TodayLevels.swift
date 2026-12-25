@@ -186,6 +186,17 @@ struct LevelsView: View {
                 }
                 markControls(th, level, allKnown: learned >= list.count)
                 gridControls(th, hidden: store.s.hideLearned ? learned : 0)
+                HStack(spacing: 10) {
+                    Text("Okunuş").font(.system(size: 13)).foregroundStyle(th.muted)
+                    Picker("Okunuş", selection: $store.s.gridReading) {
+                        Text("Kapalı").tag(0)
+                        Text("かな").tag(1)
+                        Text("Romaji").tag(2)
+                    }
+                    .pickerStyle(.segmented)
+                    .frame(maxWidth: 280)
+                }
+                let mode = store.s.gridReading
                 let tile = CGFloat(min(160, max(44, store.s.gridTile * Double(pinch))))
                 let shown = store.s.hideLearned && !marking ? list.filter { !store.status($0.c).isKnown } : list
                 if shown.isEmpty {
@@ -194,20 +205,25 @@ struct LevelsView: View {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: tile), spacing: 8)], spacing: 8) {
                     ForEach(shown, id: \.c) { k in
                         let st = store.status(k.c)
+                        let r = mode == 0 ? nil : Optional(Lookup.reading(k))
                         Button { tapTile(k.c) } label: {
                             VStack(spacing: 1) {
                                 Text(k.c).font(.kanji(tile * 0.44))
+                                if let r {
+                                    Text(mode == 1 ? r.kana : r.latin).font(.system(size: min(15, max(9, tile * 0.16)), weight: .medium))
+                                        .lineLimit(1).minimumScaleFactor(0.6).padding(.horizontal, 4)
+                                }
                                 if tile >= 58 {
                                     Text(k.shortMeaning).font(.system(size: min(14, tile * 0.155))).foregroundStyle(th.muted).lineLimit(1)
                                 }
                             }
-                            .frame(maxWidth: .infinity).frame(height: tile * 1.06)
+                            .frame(maxWidth: .infinity).frame(height: tile * (mode != 0 && tile >= 58 ? 1.26 : 1.06))
                             .background(th.paper.opacity(0.85), in: RoundedRectangle(cornerRadius: tile * 0.2, style: .continuous))
                             .overlay { if marking && st.isKnown { RoundedRectangle(cornerRadius: tile * 0.2, style: .continuous).strokeBorder(th.ok, lineWidth: 2) } }
                             .overlay(alignment: .topTrailing) { MasteryMark(status: st, size: 7).padding(7) }
                         }
                         .buttonStyle(.hit)
-                        .accessibilityLabel("\(k.c), \(k.meaning), \(st.label)")
+                        .accessibilityLabel("\(k.c), \(r.map { $0.kana + ", " } ?? "")\(k.meaning), \(st.label)")
                     }
                 }
             }

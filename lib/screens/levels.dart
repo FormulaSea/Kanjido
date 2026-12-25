@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data.dart';
+import '../lookup.dart';
 import '../mastery.dart';
 import '../state.dart';
 import '../theme.dart';
@@ -165,6 +166,17 @@ class _LevelsScreenState extends State<LevelsScreen> {
                   zoom(Icons.zoom_in, 'Kareleri büyüt', app.gridTile >= 160 ? null : () => app.update((s) => s.gridTile = (s.gridTile + 12).clamp(44.0, 160.0).toDouble())),
                 ]),
               ]),
+              const SizedBox(height: 12),
+              Row(children: [
+                Text('Okunuş', style: S.text(t.muted, 13)),
+                const SizedBox(width: 10),
+                Flexible(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 280),
+                    child: Segments<int>(value: app.gridReading, options: const [(0, 'Kapalı'), (1, 'かな'), (2, 'Romaji')], onChanged: (v) => app.update((s) => s.gridReading = v)),
+                  ),
+                ),
+              ]),
               if (shown.isEmpty)
                 Padding(padding: const EdgeInsets.only(top: 18, bottom: 4), child: Text('Bu seviyedeki bütün kanjileri biliyorsun.', style: S.text(t.muted, 15))),
             ]),
@@ -172,10 +184,11 @@ class _LevelsScreenState extends State<LevelsScreen> {
       ],
       tail: SliverGrid.builder(
         itemCount: shown.length,
-        gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: tile * 1.35, mainAxisSpacing: 8, crossAxisSpacing: 8, mainAxisExtent: tile * 1.06),
+        gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: tile * 1.35, mainAxisSpacing: 8, crossAxisSpacing: 8, mainAxisExtent: tile * (app.gridReading != 0 && tile >= 58 ? 1.26 : 1.06)),
         itemBuilder: (context, i) {
                   final k = shown[i];
                   final st = app.status(k.c);
+                  final (kana, latin) = Lookup.readingOf(k);
                   final marked = app.cards[k.c]?.marked != null;
                   return Tap(
                     // İşaretleme sırasında çalışılarak öğrenilmiş kanjiler değişmez.
@@ -186,7 +199,7 @@ class _LevelsScreenState extends State<LevelsScreen> {
                         app.setKnown([k.c], !marked);
                       }
                     },
-                    label: '${k.c}, ${k.meaning}, ${st.label}',
+                    label: '${k.c}, ${app.gridReading == 0 ? '' : '$kana, '}${k.meaning}, ${st.label}',
                     selected: _marking && st.isKnown,
                     radius: tile * 0.2,
                     child: Container(
@@ -204,6 +217,14 @@ class _LevelsScreenState extends State<LevelsScreen> {
                         Center(
                           child: Column(mainAxisSize: MainAxisSize.min, children: [
                             Text(k.c, style: S.kanji(t.ink, tile * 0.44).copyWith(height: 1.15)),
+                            if (app.gridReading != 0)
+                              Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 4),
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(app.gridReading == 1 ? kana : latin, maxLines: 1, style: S.jp(t.ink, size: (tile * 0.16).clamp(9.0, 15.0).toDouble()).copyWith(height: 1.25)),
+                                ),
+                              ),
                             if (tile >= 58)
                               Padding(
                                 padding: const EdgeInsets.symmetric(horizontal: 4),

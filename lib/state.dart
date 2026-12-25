@@ -54,6 +54,9 @@ class AppState extends ChangeNotifier {
   String background = 'mountain';
   bool hideLearned = false;
   double gridTile = 68;
+
+  /// Seviye karelerindeki okunuş: 0 kapalı, 1 hiragana, 2 romaji.
+  int gridReading = 1;
   final Map<String, SrsCard> cards = {}; // tanıma (anlam + okunuş)
   final Map<String, SrsCard> writing = {}; // yazma becerisi, ayrı takvim
   final List<int> recent = []; // son tekrar işaretleri (Mark.index)
@@ -84,6 +87,7 @@ class AppState extends ChangeNotifier {
         s.background = j['background'] as String? ?? 'mountain';
         s.hideLearned = j['hideLearned'] as bool? ?? false;
         s.gridTile = (j['gridTile'] as num?)?.toDouble() ?? 68;
+        s.gridReading = (j['gridReading'] as int?) ?? 1;
         (j['writing'] as Map<String, dynamic>? ?? {}).forEach((k, v) => s.writing[k] = SrsCard.fromJson(v as Map<String, dynamic>));
         s.recent.addAll(List<int>.from(j['recent'] as List? ?? const []));
         if (j['avatar'] != null) s.avatar = Avatar.fromJson(j['avatar'] as Map<String, dynamic>);
@@ -115,6 +119,7 @@ class AppState extends ChangeNotifier {
         'background': background,
         'hideLearned': hideLearned,
         'gridTile': gridTile,
+        'gridReading': gridReading,
         'cards': cards.map((k, v) => MapEntry(k, v.toJson())),
         'writing': writing.map((k, v) => MapEntry(k, v.toJson())),
         'recent': recent,

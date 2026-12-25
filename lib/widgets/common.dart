@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../mastery.dart';
+import '../screens/lookup_screen.dart';
 import '../state.dart';
 import '../theme.dart';
 import 'avatar.dart';
@@ -207,6 +208,13 @@ class Screen extends StatelessWidget {
                   child: SizedBox(
                     height: 52,
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Tap(
+                        onTap: () => Navigator.of(context).push(route(const LookupScreen())),
+                        label: 'Dizin: kelime ara',
+                        radius: 999,
+                        child: SizedBox(width: 40, height: 44, child: Icon(Icons.search, size: 23, color: t.ink)),
+                      ),
+                      const SizedBox(width: 6),
                       Hanko(app.streak),
                       const SizedBox(width: 10),
                       Tap(

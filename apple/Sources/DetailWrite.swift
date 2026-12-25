@@ -96,6 +96,8 @@ struct KanjiDetailView: View {
     @EnvironmentObject var nav: Nav
     @Environment(\.dismiss) private var dismiss
     let char: String
+    /// Dizinden açıldıysa onu da kapatmak için.
+    var onWrite: () -> Void = {}
 
     var body: some View {
         let th = store.theme
@@ -110,6 +112,7 @@ struct KanjiDetailView: View {
                                 nav.writeChars = [char]
                                 nav.tab = .write
                                 dismiss()
+                                onWrite()
                             } label: {
                                 Label("Kendin yaz", systemImage: "pencil.tip")
                             }

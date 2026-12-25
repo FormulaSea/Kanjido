@@ -127,7 +127,9 @@ jobs:
             base64 -i "$name.jpg" | fold -w 4000
             echo "SHOT-END $name"
           }
-          shot marking -demo -tab levels -marking -tile 90
-          shot detail -demo -detail 会
-          shot session -demo -session
           shot home -demo
+          shot levels -demo -tab levels
+          shot romaji -demo -tab levels -reading 2 -tile 104
+          shot index -demo -lookup
+          shot search -demo -lookup -q sirket
+          shot detail -demo -detail 会

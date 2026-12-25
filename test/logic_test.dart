@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanjido/data.dart';
 import 'package:kanjido/fsrs.dart';
+import 'package:kanjido/lookup.dart';
 import 'package:kanjido/mastery.dart';
 import 'package:kanjido/planner.dart';
 import 'package:kanjido/state.dart';
@@ -106,6 +107,27 @@ void main() {
       expect(Db.sentencesFor(k.c).length, greaterThanOrEqualTo(2), reason: k.c);
       expect(Db.sentencesFor(k.c).every((s) => s.lv >= k.lv), isTrue, reason: k.c);
     }
+  });
+
+  test('dizin: Türkçe, kana, kanji ve romaji ile bulur', () {
+    expect(Lookup.romaji('がっこう'), 'gakkou');
+    expect(Lookup.romaji('しゅっぱつ'), 'shuppatsu');
+    String first(String q) => Lookup.search(q).words.first.w;
+    for (final q in ['tokyo', 'Tōkyō', 'toukyou', 'とうきょう', 'トウキョウ', '東京', 'TOKYO']) {
+      expect(first(q), '東京', reason: q);
+    }
+    expect(first('İSTASYON'), '駅');
+    expect(first('gorus'), '意見');
+    expect(Lookup.search('su').kanji.first.c, '水');
+    expect(Lookup.search('会社').kanji.map((k) => k.c), containsAll(['会', '社']));
+    expect(Lookup.search('kais').words.map((w) => w.w), contains('会社'));
+    expect(Lookup.search('qqq').words, isEmpty);
+    expect(Lookup.all.length, Db.words.length);
+    for (final k in Db.kanji) {
+      final (kana, latin) = Lookup.readingOf(k);
+      if (kana != k.c) expect(latin, matches(RegExp(r'^[a-z]+$')), reason: '${k.c} $kana');
+    }
+    expect(Lookup.exampleFor(Db.words.firstWhere((w) => w.w == '会う'))!.s.any((g) => g.t == '会' && g.r == 'あ'), isTrue);
   });
 
   test('çizgi kontrolü: doğru çizgi kabul, ters çizgi ret', () {

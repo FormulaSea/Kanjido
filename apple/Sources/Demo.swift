@@ -18,6 +18,7 @@ enum Demo {
         s.avatar = AvatarChoice(kind: "fuji", kanji: "道", tint: "shu")
         s.background = value("-bg") ?? "mountain"
         s.hideLearned = has("-hide")
+        if let r = value("-reading"), let v = Int(r) { s.gridReading = v }
         if let t = value("-tile"), let v = Double(t) { s.gridTile = v }
         let now = Date()
         let first = Planner.nextNew([], 5, 9)

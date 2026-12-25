@@ -56,6 +56,9 @@ struct RootView: View {
                 .environmentObject(store).environmentObject(nav)
                 .presentationDetents([.large])
         }
+        .sheet(isPresented: $nav.showLookup) {
+            LookupView().environmentObject(store).environmentObject(nav)
+        }
         .sheet(isPresented: $nav.showProfile) {
             ProfileView().environmentObject(store).environmentObject(nav)
         }
@@ -215,12 +218,17 @@ struct Screen<Content: View>: View {
                     VStack(alignment: .leading, spacing: 4) {
                         if let subtitle { Text(subtitle).font(.system(size: 14, weight: .medium)).foregroundStyle(th.muted) }
                         HStack(alignment: .firstTextBaseline, spacing: 10) {
-                            Text(title).font(.title(hSize == .regular ? 34 : 28)).accessibilityAddTraits(.isHeader)
-                            if let jp { Text(jp).font(.mincho(15)).foregroundStyle(th.muted) }
+                            Text(title).font(.title(hSize == .regular ? 34 : 28)).lineLimit(1).minimumScaleFactor(0.7).layoutPriority(1).accessibilityAddTraits(.isHeader)
+                            if let jp { Text(jp).font(.mincho(15)).foregroundStyle(th.muted).lineLimit(1) }
                         }
                     }
                     Spacer()
                     HStack(spacing: 10) {
+                        Button { nav.showLookup = true } label: {
+                            Image(systemName: "magnifyingglass").font(.system(size: 18, weight: .medium)).frame(width: 40, height: 44)
+                        }
+                        .buttonStyle(.hit)
+                        .accessibilityLabel("Dizin: kelime ara")
                         Hanko(days: store.streak)
                         Button { nav.showProfile = true } label: {
                             AvatarView(avatar: store.s.avatar, size: 36).frame(width: 44, height: 44)
