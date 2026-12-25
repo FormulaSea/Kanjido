@@ -101,6 +101,7 @@ class GlassBackdropState extends State<GlassBackdrop> {
   Object? _sig;
   Size? _size;
   bool _busy = false, _again = false;
+  int _failed = 0;
 
   RenderBox? get stackBox => _stack.currentContext?.findRenderObject() as RenderBox?;
 
@@ -139,15 +140,23 @@ class GlassBackdropState extends State<GlassBackdrop> {
       scale = blurred.width / size.width;
       _sig = sig;
       _size = size;
+      _failed = 0;
       image.value = blurred;
       old?.dispose();
-    } catch (_) {
-      // Kopya alınamazsa kartlar yalnızca dolgu ile çizilir.
+    } catch (e) {
+      // Sayfa henüz çizilmemişse (geçişin ilk karesi) sonraki karelerde yeniden denenir;
+      // hiç alınamazsa kartlar yalnızca dolgu ile çizilir.
+      debugPrint('cam kopyası alınamadı ($_failed): $e');
+      if (_failed++ < 30) {
+        _again = true;
+        WidgetsBinding.instance.scheduleFrame();
+      }
     } finally {
       _busy = false;
-      if (_again) {
+      if (_again && mounted) {
         _again = false;
         _schedule();
+        WidgetsBinding.instance.scheduleFrame();
       }
     }
   }

@@ -1,3 +1,4 @@
+import 'package:kanjido/widgets/glass.dart';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -108,6 +109,12 @@ void main() {
       await tester.pump(const Duration(milliseconds: 90));
       await shot(tester, '$dev-9mid', settle: false);
       await shot(tester, '$dev-9session');
+      // Ders ekranında bulanık kopya gerçekten hazır olmalı.
+      for (final e in find.byType(GlassBackdrop, skipOffstage: false).evaluate()) {
+        final st = (e as StatefulElement).state as GlassBackdropState;
+        // ignore: avoid_print
+        print('CAM $dev ${st.image.value}');
+      }
     });
   }
 }
