@@ -1,12 +1,7 @@
 name: Flutter APK
 
+# Asıl derleme Codemagic'te (codemagic.yaml). Burası yedek: yalnızca elle başlatılır.
 on:
-  push:
-    branches: [android-flutter]
-    paths-ignore:
-      - 'apple/**'
-      - '.github/workflows/ios-swift.yml'
-      - 'tool/make_source.py'
   workflow_dispatch:
 
 permissions:
@@ -63,11 +58,16 @@ jobs:
             echo "ANDROID_DEBUG_KEYSTORE yok: her derleme farklı anahtarla imzalanır."
           fi
 
+      - name: Yapı numarası
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: echo "N=$(bash tool/next_build.sh kanjido)" >> "$GITHUB_ENV"
+
       - name: APK
         run: |
           flutter build apk --release --target-platform android-arm64 \
-            --build-number=${{ github.run_number }} \
-            --dart-define=BUILD_NUMBER=${{ github.run_number }} \
+            --build-number=${{ env.N }} \
+            --dart-define=BUILD_NUMBER=${{ env.N }} \
             --dart-define=UPDATE_REPO=FormulaSea/FormulaSea-Releases-Repo
 
       - name: Yayınla
@@ -75,32 +75,18 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           VERSION=$(grep '^version:' pubspec.yaml | sed 's/version: //; s/+.*//')
-          APK=Kanjido-flutter-${VERSION}-${{ github.run_number }}.apk
+          APK=Kanjido-flutter-${VERSION}-${{ env.N }}.apk
           cp build/app/outputs/flutter-apk/app-release.apk "$APK"
           ls -lh "$APK"
-          gh release create "flutter-apk-${{ github.run_number }}" "$APK" \
+          gh release create "flutter-apk-${{ env.N }}" "$APK" \
             --target "${{ github.sha }}" --prerelease \
-            --title "Kanjidō Flutter APK #${{ github.run_number }}" \
+            --title "Kanjidō Flutter APK #${{ env.N }}" \
             --notes "Flutter sürümü, android-flutter dalı (${{ github.sha }}). Telefona indirip kurun; bilinmeyen kaynaklardan yüklemeye izin vermeniz gerekebilir."
 
       - name: Açık sürüm reposuna yayınla (uygulama içi güncelleme)
         env:
           GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
-        run: |
-          if [ -z "$GH_TOKEN" ]; then echo "RELEASES_TOKEN yok: uygulama içi güncelleme yayınlanmadı."; exit 0; fi
-          REPO=FormulaSea/FormulaSea-Releases-Repo
-          # Boş repoya sürüm eklenemez: ilk seferde README oluştur.
-          if ! gh api "repos/$REPO/commits?per_page=1" >/dev/null 2>&1; then
-            printf '# FormulaSea sürümleri\n\nUygulamaların APK dosyaları. Kanjidō sürümleri `kanjido-N` etiketiyle.\n' > README.md
-            gh api -X PUT "repos/$REPO/contents/README.md" -f message="README" -f content="$(base64 -w0 README.md)"
-          fi
-          git log -1 --pretty=%B | sed '/^$/d;/Co-Authored-By/d' > notes.txt
-          APK=$(ls Kanjido-flutter-*.apk)
-          gh release create "kanjido-${{ github.run_number }}" "$APK" \
-            --repo "$REPO" \
-            --title "Kanjidō · yapı ${{ github.run_number }}" \
-            --notes-file notes.txt
-
+        run: N=${{ env.N }} bash tool/publish_apk.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:

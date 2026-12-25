@@ -1,13 +1,13 @@
 name: iOS (Swift) IPA
 
+# Asıl derleme Codemagic'te (codemagic.yaml). Burası yedek: yalnızca elle başlatılır.
 on:
-  push:
-    branches: [android-flutter]
-    paths:
-      - 'apple/**'
-      - 'assets/data/**'
-      - '.github/workflows/ios-swift.yml'
   workflow_dispatch:
+    inputs:
+      screens:
+        description: Simülatör ekran görüntüleri
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -38,10 +38,14 @@ jobs:
           brew list xcodegen >/dev/null 2>&1 || HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen
           xcodegen generate
 
+      - name: Yapı numarası
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: echo "N=$(bash tool/next_build.sh ios-kanjido)" >> "$GITHUB_ENV"
+
       - name: Derle (imzasız, SideStore imzalar)
         working-directory: apple
         run: |
-          N=$((${{ github.run_number }} + 100))
           set -o pipefail
           xcodebuild -project Kanjido.xcodeproj -scheme Kanjido -configuration Release \
             -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
@@ -56,36 +60,11 @@ jobs:
       - name: Açık repoya yayınla + SideStore kaynağını güncelle
         env:
           GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
-        run: |
-          if [ -z "$GH_TOKEN" ]; then echo "RELEASES_TOKEN yok: IPA yayınlanmadı."; exit 0; fi
-          REPO=FormulaSea/FormulaSea-Releases-Repo
-          N=$((${{ github.run_number }} + 100))
-          IPA=$(ls apple/Kanjido-ios-*.ipa)
-          SIZE=$(stat -f%z "$IPA")
-          git log -1 --pretty=%B | sed '/^$/d;/Co-Authored-By/d' > notes.txt
-          gh release create "ios-kanjido-$N" "$IPA" --repo "$REPO" \
-            --title "Kanjidō iOS (Swift) · yapı $N" --notes-file notes.txt
-          URL="https://github.com/$REPO/releases/download/ios-kanjido-$N/$(basename "$IPA")"
-          ICON=https://raw.githubusercontent.com/$REPO/main/kanjido-icon.png
-          SHA=""
-          if gh api "repos/$REPO/contents/sidestore.json" > meta.json 2>/dev/null; then
-            SHA=$(python3 -c "import json;print(json.load(open('meta.json'))['sha'])")
-            python3 -c "import json,base64;open('old.json','wb').write(base64.b64decode(json.load(open('meta.json'))['content']))"
-          else
-            echo '{}' > old.json
-          fi
-          python3 -m pip install --quiet --break-system-packages pillow 2>/dev/null || true
-          python3 tool/make_source.py old.json sidestore.json --build "$N" --version "2.0.$N" --min-os 17.0 --url "$URL" --size "$SIZE" --notes notes.txt --icon "$ICON"
-          python3 -c "import base64;print(base64.b64encode(open('sidestore.json','rb').read()).decode())" > src.b64
-          if [ -n "$SHA" ]; then
-            gh api -X PUT "repos/$REPO/contents/sidestore.json" -f message="Kanjidō iOS $N" -f content="$(cat src.b64)" -f sha="$SHA" > /dev/null
-          else
-            gh api -X PUT "repos/$REPO/contents/sidestore.json" -f message="Kanjidō iOS $N" -f content="$(cat src.b64)" > /dev/null
-          fi
+        run: N=${{ env.N }} bash tool/publish_ipa.sh
 
-  # Simülatörde açılış ve ekran görüntüsü denetimi: yalnızca commit mesajında [screens] varsa.
+  # Simülatörde açılış ve ekran görüntüsü denetimi: yalnızca elle istenirse.
   screens:
-    if: contains(github.event.head_commit.message, '[screens]')
+    if: inputs.screens
     runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4

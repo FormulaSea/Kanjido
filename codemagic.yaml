@@ -1,0 +1,124 @@
+# Kanjidō derlemeleri (Codemagic, kişisel hesap: ayda 500 ücretsiz macOS M2 dakikası).
+# Uygulama ayarlarında "kanjido" adlı değişken grubu gerekir (ikisi de Secret):
+#   RELEASES_TOKEN           FormulaSea-Releases-Repo için Contents: Read and write yetkili token
+#   ANDROID_DEBUG_KEYSTORE   sabit imza anahtarı (base64); farklı anahtar eski sürümün üzerine kurulmaz
+workflows:
+  android:
+    name: Android APK
+    instance_type: mac_mini_m2
+    max_build_duration: 45
+    environment:
+      flutter: stable
+      java: 17
+      groups:
+        - kanjido
+    cache:
+      cache_paths:
+        - ~/.gradle/caches
+        - ~/.pub-cache
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: android-flutter
+      cancel_previous_builds: true
+    when:
+      changeset:
+        includes:
+          - '.'
+        excludes:
+          - 'apple/**'
+          - '.github/**'
+          - '**/*.md'
+    scripts:
+      - name: Gizli değerler ve yapı numarası
+        script: |
+          set -euo pipefail
+          [ -n "${RELEASES_TOKEN:-}" ] || { echo "RELEASES_TOKEN eksik"; exit 1; }
+          [ -n "${ANDROID_DEBUG_KEYSTORE:-}" ] || { echo "ANDROID_DEBUG_KEYSTORE eksik: farklı anahtarla imzalanan APK güncelleme olarak kurulmaz"; exit 1; }
+          mkdir -p ~/.android
+          echo "$ANDROID_DEBUG_KEYSTORE" | base64 --decode > ~/.android/debug.keystore
+          keytool -list -keystore ~/.android/debug.keystore -storepass android > /dev/null
+          command -v gh > /dev/null || brew install gh
+          N=$(GH_TOKEN=$RELEASES_TOKEN bash tool/next_build.sh kanjido)
+          echo "N=$N" >> "$CM_ENV"
+          echo "Yapı $N"
+      - name: Android klasörü
+        script: |
+          set -euo pipefail
+          flutter create --platforms=android --org com.formulasea --project-name kanjido .
+          rm -f test/widget_test.dart
+          python3 -m venv /tmp/venv && /tmp/venv/bin/pip install --quiet pillow
+          /tmp/venv/bin/python tool/patch_android.py .
+          flutter pub get
+      - name: Analiz ve testler
+        script: |
+          set -euo pipefail
+          flutter analyze --no-fatal-infos
+          flutter test
+      - name: APK
+        script: |
+          set -euo pipefail
+          flutter build apk --release --target-platform android-arm64 --build-number="$N" \
+            --dart-define=BUILD_NUMBER="$N" --dart-define=UPDATE_REPO=FormulaSea/FormulaSea-Releases-Repo
+          VERSION=$(grep '^version:' pubspec.yaml | sed 's/version: //; s/+.*//')
+          cp build/app/outputs/flutter-apk/app-release.apk "Kanjido-flutter-$VERSION-$N.apk"
+      - name: Yayınla
+        script: GH_TOKEN=$RELEASES_TOKEN bash tool/publish_apk.sh
+    artifacts:
+      - Kanjido-flutter-*.apk
+
+  ios:
+    name: iPad IPA (SideStore)
+    instance_type: mac_mini_m2
+    max_build_duration: 45
+    environment:
+      xcode: latest
+      groups:
+        - kanjido
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: android-flutter
+      cancel_previous_builds: true
+    when:
+      changeset:
+        includes:
+          - 'apple/**'
+          - 'assets/data/**'
+          - 'codemagic.yaml'
+    scripts:
+      - name: Gizli değer ve yapı numarası
+        script: |
+          set -euo pipefail
+          [ -n "${RELEASES_TOKEN:-}" ] || { echo "RELEASES_TOKEN eksik"; exit 1; }
+          command -v gh > /dev/null || brew install gh
+          N=$(GH_TOKEN=$RELEASES_TOKEN bash tool/next_build.sh ios-kanjido)
+          echo "N=$N" >> "$CM_ENV"
+          echo "Yapı $N"
+      - name: Proje
+        script: |
+          set -euo pipefail
+          cd apple
+          cp ../assets/data/*.json Resources/
+          cp ../assets/fonts/KleeOne-*.ttf ../assets/fonts/BIZUDPGothic-*.ttf ../assets/fonts/NotoSerifJP-*.ttf Resources/
+          command -v xcodegen > /dev/null || HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen
+          xcodegen generate
+      - name: Derle (imzasız, SideStore imzalar)
+        script: |
+          set -euo pipefail
+          cd apple
+          xcodebuild -version
+          xcodebuild -project Kanjido.xcodeproj -scheme Kanjido -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            MARKETING_VERSION=2.0.$N CURRENT_PROJECT_VERSION=$N \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            -quiet build 2>&1 | tail -n 250
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/Kanjido.app Payload/
+          zip -qry "Kanjido-ios-2.0.$N.ipa" Payload
+      - name: Yayınla + SideStore kaynağı
+        script: GH_TOKEN=$RELEASES_TOKEN bash tool/publish_ipa.sh
+    artifacts:
+      - apple/Kanjido-ios-*.ipa
