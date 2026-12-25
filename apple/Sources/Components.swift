@@ -465,11 +465,11 @@ struct MasteryBar: View {
             let unit = geo.size.width / CGFloat(max(total, 1))
             ZStack(alignment: .leading) {
                 Rectangle().fill(th.ink.opacity(0.08))
-                Rectangle().fill(th.accent.opacity(0.35)).frame(width: min(geo.size.width, unit * CGFloat(known + learning)))
-                Rectangle().fill(th.accent).frame(width: min(geo.size.width, unit * CGFloat(known)))
+                Capsule().fill(th.accent.opacity(0.35)).frame(width: min(geo.size.width, unit * CGFloat(known + learning)))
+                Capsule().fill(th.accent).frame(width: min(geo.size.width, unit * CGFloat(known)))
             }
         }
-        .frame(height: 5)
+        .frame(height: 6)
         .clipShape(Capsule())
         .accessibilityHidden(true)
     }

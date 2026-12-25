@@ -13,7 +13,7 @@ struct TodayView: View {
     @Environment(\.horizontalSizeClass) private var hSize
 
     var body: some View {
-        let greeting = store.s.days.isEmpty ? "Hoş geldin, \(store.s.name)" : "Tekrar hoş geldin, \(store.s.name)"
+        let greeting = "Hoş geldin, \(store.s.name)"
         GeometryReader { geo in
             page(greeting, twoColumns: geo.size.width >= 860)
         }
@@ -59,7 +59,8 @@ struct TodayView: View {
                         Text(item.0).font(.mincho(13)).foregroundStyle(th.accent)
                         Text(item.1).font(.system(size: 13, weight: .medium))
                     }
-                    .padding(.horizontal, 11).frame(height: 32)
+                    .lineLimit(1).minimumScaleFactor(0.7)
+                    .padding(.horizontal, 6).frame(maxWidth: .infinity).frame(height: 34)
                     .background(th.sel, in: Capsule())
                 }
             }
@@ -68,7 +69,7 @@ struct TodayView: View {
             } label: {
                 Label(done ? "Özeti gör" : (ses == nil ? "Başla" : "Devam et"), systemImage: done ? "checkmark" : "play.fill")
             }
-            .buttonStyle(TintButtonStyle(color: th.accent, big: true))
+            .buttonStyle(TintButtonStyle(color: th.accent, big: true, expand: true))
             .padding(.top, 6)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -86,10 +87,11 @@ struct TodayView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("N\(store.s.level) · \(levelName(store.s.level))").font(.system(size: 13, weight: .medium)).foregroundStyle(th.muted)
                     Text("%\(Int((pct * 100).rounded()))").font(.title(30))
+                    Text("\(store.learningIn(store.s.level)) öğreniliyor").font(.system(size: 13)).foregroundStyle(th.muted).lineLimit(1)
                     MasteryBar(known: store.knownIn(store.s.level), learning: store.learningIn(store.s.level), total: list.count)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(18)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .glassCard(26)
             }
             .buttonStyle(.hit)
@@ -97,14 +99,15 @@ struct TodayView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Yazılış").font(.system(size: 13, weight: .medium)).foregroundStyle(th.muted)
                     Text("\(queue.count) bekliyor").font(.title(30)).lineLimit(1).minimumScaleFactor(0.7)
-                    Text(queue.prefix(5).map(\.c).joined(separator: " ")).font(.kanji(17)).lineLimit(1)
+                    Text(queue.prefix(5).map(\.c).joined(separator: " ")).font(.kanji(20)).lineLimit(1)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(18)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .glassCard(26)
             }
             .buttonStyle(.hit)
         }
+        .fixedSize(horizontal: false, vertical: true) // iki kart hep aynı boyda
         .foregroundStyle(th.ink)
     }
 
@@ -170,32 +173,13 @@ struct LevelsView: View {
                     Text(levelName(level)).font(.system(size: 16, weight: .semibold))
                     Text("· \(learned) / \(list.count) biliniyor").font(.system(size: 14)).foregroundStyle(th.muted)
                     Spacer()
-                    Text("%\(Int((pct * 100).rounded()))").font(.system(size: 14, weight: .semibold, design: .monospaced))
+                    Text("%\(Int((pct * 100).rounded()))").font(.system(size: 15, weight: .semibold))
                 }
                 MasteryBar(known: learned, learning: store.learningIn(level), total: list.count)
-                HStack(spacing: 10) {
-                    Button("N\(level) testi") { quizLevel = CharID(id: "\(level)") }
-                        .buttonStyle(TintButtonStyle(color: th.accent))
-                    if level != store.s.level {
-                        Button("Bu seviyeyi çalış") { store.s.level = level }
-                            .buttonStyle(GlassButtonStyle(ink: th.ink))
-                    }
-                }
                 FlowLayout(spacing: 12, lineSpacing: 6) {
                     ForEach(KanjiStatus.allCases, id: \.self) { legend($0) }
                 }
-                markControls(th, level, allKnown: learned >= list.count)
-                gridControls(th, hidden: store.s.hideLearned ? learned : 0)
-                HStack(spacing: 10) {
-                    Text("Okunuş").font(.system(size: 13)).foregroundStyle(th.muted)
-                    Picker("Okunuş", selection: $store.s.gridReading) {
-                        Text("Kapalı").tag(0)
-                        Text("かな").tag(1)
-                        Text("Romaji").tag(2)
-                    }
-                    .pickerStyle(.segmented)
-                    .frame(maxWidth: 280)
-                }
+                controls(th, level, learned: learned, total: list.count)
                 let mode = store.s.gridReading
                 let tile = CGFloat(min(160, max(44, store.s.gridTile * Double(pinch))))
                 let shown = store.s.hideLearned && !marking ? list.filter { !store.status($0.c).isKnown } : list
@@ -214,7 +198,7 @@ struct LevelsView: View {
                                         .lineLimit(1).minimumScaleFactor(0.6).padding(.horizontal, 4)
                                 }
                                 if tile >= 58 {
-                                    Text(k.shortMeaning).font(.system(size: min(14, tile * 0.155))).foregroundStyle(th.muted).lineLimit(1)
+                                    Text(k.shortMeaning).font(.system(size: min(14, max(10, tile * 0.165)))).foregroundStyle(th.muted).lineLimit(1)
                                 }
                             }
                             .frame(maxWidth: .infinity).frame(height: tile * (mode != 0 && tile >= 58 ? 1.26 : 1.06))
@@ -247,65 +231,74 @@ struct LevelsView: View {
         }
     }
 
-    private func gridControls(_ th: Theme, hidden: Int) -> some View {
-        HStack(spacing: 10) {
-            Button {
-                store.s.hideLearned.toggle()
-            } label: {
-                Label(store.s.hideLearned ? "Bilinenler gizli (\(hidden))" : "Bilinenleri gizle",
-                      systemImage: store.s.hideLearned ? "eye.slash" : "eye")
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundStyle(store.s.hideLearned ? Color.white : th.ink)
-                    .padding(.horizontal, 14).frame(height: 40)
-                    .background(store.s.hideLearned ? th.accent : th.ink.opacity(0.07), in: Capsule())
+    /// Bütün denetimler aynı ızgarada: eşit genişlikte ikililer, sonra etiketli satırlar.
+    private func controls(_ th: Theme, _ level: Int, learned: Int, total: Int) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 10) {
+                Button("N\(level) testi") { quizLevel = CharID(id: "\(level)") }
+                    .buttonStyle(TintButtonStyle(color: th.accent, expand: true))
+                if level != store.s.level {
+                    Button("Bu seviyeyi çalış") { store.s.level = level }
+                        .buttonStyle(GlassButtonStyle(ink: th.ink, expand: true))
+                }
             }
-            .buttonStyle(.hit)
-            .accessibilityAddTraits(store.s.hideLearned ? .isSelected : [])
-            Spacer()
-            Text("Kare").font(.system(size: 13)).foregroundStyle(th.muted)
-            Button { store.s.gridTile = max(44, store.s.gridTile - 12) } label: {
-                Image(systemName: "minus.magnifyingglass").font(.system(size: 17)).frame(width: 44, height: 40)
-                    .background(th.ink.opacity(0.07), in: Capsule())
+            HStack(spacing: 10) {
+                pill(marking ? "Seçimi bitir" : "Bildiklerimi seç", marking ? "checkmark" : "checklist", on: marking, th) { marking.toggle() }
+                if marking {
+                    pill("Tümünü biliyorum", nil, on: false, th) { confirmAll = true }.disabled(learned >= total)
+                } else {
+                    pill(store.s.hideLearned ? "Bilinenleri göster" : "Bilinenleri gizle", store.s.hideLearned ? "eye" : "eye.slash", on: store.s.hideLearned, th) { store.s.hideLearned.toggle() }
+                }
             }
-            .buttonStyle(.hit)
-            .disabled(store.s.gridTile <= 44)
-            .accessibilityLabel("Kareleri küçült")
-            Button { store.s.gridTile = min(160, store.s.gridTile + 12) } label: {
-                Image(systemName: "plus.magnifyingglass").font(.system(size: 17)).frame(width: 44, height: 40)
-                    .background(th.ink.opacity(0.07), in: Capsule())
+            if marking {
+                Text("Bildiğin kanjilere dokun. İşareti kaldırmak için yeniden dokun.").font(.system(size: 13)).foregroundStyle(th.muted)
             }
-            .buttonStyle(.hit)
-            .disabled(store.s.gridTile >= 160)
-            .accessibilityLabel("Kareleri büyüt")
+            labelled("Okunuş", th) {
+                Picker("Okunuş", selection: $store.s.gridReading) {
+                    Text("Kapalı").tag(0)
+                    Text("かな").tag(1)
+                    Text("Romaji").tag(2)
+                }
+                .pickerStyle(.segmented)
+            }
+            labelled("Kare", th) {
+                HStack(spacing: 10) {
+                    pill(nil, "minus", on: false, th) { store.s.gridTile = max(44, store.s.gridTile - 12) }
+                        .disabled(store.s.gridTile <= 44).accessibilityLabel("Kareleri küçült")
+                    pill(nil, "plus", on: false, th) { store.s.gridTile = min(160, store.s.gridTile + 12) }
+                        .disabled(store.s.gridTile >= 160).accessibilityLabel("Kareleri büyüt")
+                }
+            }
         }
-        .foregroundStyle(th.ink)
+        .frame(maxWidth: 480, alignment: .leading)
+    }
+
+    private func labelled<C: View>(_ label: String, _ th: Theme, @ViewBuilder _ content: () -> C) -> some View {
+        HStack(spacing: 0) {
+            Text(label).font(.system(size: 14)).foregroundStyle(th.muted).frame(width: 62, alignment: .leading)
+            content().frame(maxWidth: .infinity)
+        }
+    }
+
+    private func pill(_ title: String?, _ icon: String?, on: Bool, _ th: Theme, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                if let icon { Image(systemName: icon).font(.system(size: 15, weight: .medium)) }
+                if let title { Text(title).font(.system(size: 14, weight: .medium)).lineLimit(1).minimumScaleFactor(0.8) }
+            }
+            .foregroundStyle(on ? Color.white : th.ink)
+            .padding(.horizontal, 10)
+            .frame(maxWidth: .infinity).frame(height: 40)
+            .background(on ? th.accent : th.ink.opacity(0.07), in: Capsule())
+        }
+        .buttonStyle(.hit)
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 
     private func legend(_ s: KanjiStatus) -> some View {
         HStack(spacing: 5) {
             MasteryMark(status: s)
             Text(s.label).font(.system(size: 12)).foregroundStyle(store.theme.muted)
-        }
-    }
-
-    /// Bildiklerini toplu işaretleme.
-    @ViewBuilder private func markControls(_ th: Theme, _ level: Int, allKnown: Bool) -> some View {
-        HStack(spacing: 10) {
-            Button { marking.toggle() } label: {
-                Label(marking ? "İşaretlemeyi bitir" : "Bildiklerimi işaretle", systemImage: marking ? "checkmark" : "checklist")
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundStyle(marking ? Color.white : th.ink)
-                    .padding(.horizontal, 14).frame(height: 40)
-                    .background(marking ? th.accent : th.ink.opacity(0.07), in: Capsule())
-            }
-            .buttonStyle(.hit)
-            .accessibilityAddTraits(marking ? .isSelected : [])
-            if marking && !allKnown {
-                Button("Tümünü biliyorum") { confirmAll = true }.buttonStyle(GlassButtonStyle(ink: th.ink))
-            }
-        }
-        if marking {
-            Text("Bildiğin kanjilere dokun. İşareti kaldırmak için yeniden dokun.").font(.system(size: 13)).foregroundStyle(th.muted)
         }
     }
 

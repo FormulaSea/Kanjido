@@ -214,7 +214,7 @@ struct Screen<Content: View>: View {
         let th = store.theme
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                HStack(alignment: .top, spacing: 12) {
+                HStack(alignment: .center, spacing: 12) {
                     VStack(alignment: .leading, spacing: 4) {
                         if let subtitle { Text(subtitle).font(.system(size: 14, weight: .medium)).foregroundStyle(th.muted) }
                         HStack(alignment: .firstTextBaseline, spacing: 10) {
@@ -247,5 +247,6 @@ struct Screen<Content: View>: View {
             .frame(maxWidth: .infinity)
         }
         .scrollIndicators(.hidden)
+        .scrollBounceBehavior(.basedOnSize) // sığan sayfa kaymaz
     }
 }

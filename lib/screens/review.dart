@@ -113,8 +113,9 @@ class _ReviewDeckState extends State<ReviewDeck> {
               onTap: () => _mark(m),
               label: label,
               radius: 22,
-              child: SizedBox(
+              child: Container(
                 height: 62,
+                padding: const EdgeInsets.symmetric(horizontal: 9),
                 child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                   Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                     Dot(m == Mark.good ? Colors.white : color),

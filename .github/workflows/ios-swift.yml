@@ -111,6 +111,8 @@ jobs:
             base64 -i "$name.jpg" | fold -w 4000
             echo "SHOT-END $name"
           }
-          shot index -demo -lookup
+          shot home -demo -bg torii -theme momiji
+          shot levels -demo -tab levels
+          shot write -demo -tab write
           shot search -demo -lookup -q sirket
-          shot search2 -demo -lookup -q mizu
+          shot review -demo -tab review

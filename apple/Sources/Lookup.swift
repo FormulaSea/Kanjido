@@ -286,6 +286,7 @@ struct LookupView: View {
             .padding(.horizontal, 20).padding(.vertical, 6)
         }
         .scrollIndicators(.hidden)
+        .scrollBounceBehavior(.basedOnSize)
         .frame(maxWidth: 760)
         .frame(maxWidth: .infinity)
         .background(th.p.bg)

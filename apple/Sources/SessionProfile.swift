@@ -55,6 +55,7 @@ struct SessionView: View {
                     .frame(maxWidth: .infinity)
                 }
                 .scrollIndicators(.hidden)
+                .scrollBounceBehavior(.basedOnSize)
             }
         }
         .foregroundStyle(th.ink)

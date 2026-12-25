@@ -299,7 +299,7 @@ struct WriteView: View {
             Button { go(i) } label: {
                 VStack(spacing: 1) {
                     Text(item.c).font(.kanji(28))
-                    if let r = item.reason { Text(r.rawValue).font(.system(size: 10, weight: .medium)).foregroundStyle(th.muted).lineLimit(1) }
+                    if let r = item.reason { Text(r.rawValue).font(.system(size: 11, weight: .medium)).foregroundStyle(th.muted).lineLimit(1) }
                 }
                 .frame(width: 68, height: 72)
                 .background(i == idx ? th.paper : th.sel, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
@@ -316,13 +316,13 @@ struct WriteView: View {
         }
         return Group {
             if vertical {
-                VStack(spacing: 10) { tiles }
+                VStack(spacing: 10) { tiles }.padding(12)
             } else {
-                ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 10) { tiles } }
+                ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 10) { tiles }.padding(12) }
             }
         }
         .foregroundStyle(th.ink)
-        .padding(12)
+        .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
         .glassCard(30)
     }
 
@@ -348,8 +348,8 @@ struct WriteView: View {
     }
 
     private func narrow(_ item: WriteItem, _ k: Kanji, _ th: Theme) -> some View {
-        ScrollView {
-            VStack(spacing: 14) {
+        Screen(title: "Yazılış", jp: "書", maxWidth: 720) {
+            VStack(spacing: 16) {
                 modeBar(th)
                 info(item, k, th)
                 WritingPad(pad: pad, char: item.c, mode: mode, playKey: play)
@@ -360,9 +360,7 @@ struct WriteView: View {
                 }
                 if queue.count > 1 { rail(th, vertical: false) }
             }
-            .padding(16)
             .frame(maxWidth: .infinity)
         }
-        .scrollIndicators(.hidden)
     }
 }

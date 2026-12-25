@@ -24,7 +24,7 @@ class TodayScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
     final now = DateTime.now();
-    final greeting = app.days.isEmpty ? 'Hoş geldin, ${app.name}' : 'Tekrar hoş geldin, ${app.name}';
+    final greeting = 'Hoş geldin, ${app.name}';
     return LayoutBuilder(builder: (context, c) {
       final two = c.maxWidth >= 860;
       return Screen(
