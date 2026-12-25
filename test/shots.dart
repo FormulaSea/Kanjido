@@ -40,8 +40,8 @@ void main() {
     await (FontLoader('MaterialIcons')..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
   });
 
-  Future<void> shot(WidgetTester tester, String name) async {
-    for (var i = 0; i < 4; i++) {
+  Future<void> shot(WidgetTester tester, String name, {bool settle = true}) async {
+    for (var i = 0; settle && i < 4; i++) {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 250)));
       await tester.pump(const Duration(milliseconds: 600));
     }
@@ -83,6 +83,9 @@ void main() {
       await boot(tester, size, dev == 'small' ? 'ivory' : 'momiji', dev == 'small' ? 'mountain' : 'torii');
       await shot(tester, '$dev-1today');
       Nav.go(AppTab.levels);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 70));
+      await shot(tester, '$dev-2mid', settle: false);
       await shot(tester, '$dev-2levels');
       Nav.go(AppTab.review);
       await shot(tester, '$dev-3review');
@@ -98,6 +101,13 @@ void main() {
       await shot(tester, '$dev-7index');
       await tester.enterText(find.byType(TextField), 'su');
       await shot(tester, '$dev-8search');
+      await tester.tap(find.byIcon(Icons.close).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Başla'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 90));
+      await shot(tester, '$dev-9mid', settle: false);
+      await shot(tester, '$dev-9session');
     });
   }
 }

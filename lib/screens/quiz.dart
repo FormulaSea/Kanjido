@@ -6,6 +6,7 @@ import '../state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/glass.dart';
+import '../widgets/motion.dart';
 import '../widgets/readings.dart';
 import '../widgets/ruby.dart';
 
@@ -82,7 +83,7 @@ class _QuizRunnerState extends State<QuizRunner> {
 
     if (_idx >= _qs.length) {
       final pct = (_score / _qs.length * 100).round();
-      return Glass(
+      return Enter(key: const ValueKey('result'), child: Glass(
         radius: 32,
         padding: const EdgeInsets.all(26),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -105,7 +106,7 @@ class _QuizRunnerState extends State<QuizRunner> {
             ],
           ]),
         ]),
-      );
+      ));
     }
 
     final q = _qs[_idx];
@@ -121,17 +122,17 @@ class _QuizRunnerState extends State<QuizRunner> {
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
-        Text('${_idx + 1} / ${_qs.length}', style: S.mono(t.muted, size: 13, bold: true)),
+        Text('${_idx + 1} / ${_qs.length}', style: S.text(t.ink, 14, weight: FontWeight.w600)),
         const SizedBox(width: 10),
-        Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(3), child: LinearProgressIndicator(value: _idx / _qs.length, minHeight: 4, backgroundColor: t.soft, color: t.accent))),
+        Expanded(child: SmoothProgress(value: _idx / _qs.length, color: t.accent, background: t.soft)),
         const SizedBox(width: 10),
         Text('$_score ✓', style: S.mono(t.p.ok, size: 13, bold: true)),
       ]),
       const SizedBox(height: 16),
-      Glass(
+      Enter(key: ValueKey('q$_idx'), from: const Offset(28, 0), child: Glass(
         radius: 34,
         padding: const EdgeInsets.all(26),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        child: Grow(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Semantics(header: true, child: Text(title, style: S.title(t.ink, 21))),
           const SizedBox(height: 14),
           if (sentence != null)
@@ -170,14 +171,14 @@ class _QuizRunnerState extends State<QuizRunner> {
             childAspectRatio: q.type == QType.kanji ? 1.3 : 2.3,
             children: [for (final o in q.options) _option(o, q, answered, t)],
           ),
-        ]),
-      ),
+        ])),
+      )),
       if (answered) ...[
         const SizedBox(height: 16),
-        TintButton(_idx == _qs.length - 1 ? 'Sonucu gör' : 'Sonraki', big: true, expand: true, onTap: () => setState(() {
+        Enter(key: ValueKey('next$_idx'), child: TintButton(_idx == _qs.length - 1 ? 'Sonucu gör' : 'Sonraki', big: true, expand: true, onTap: () => setState(() {
               _idx++;
               _picked = null;
-            })),
+            }))),
       ],
     ]);
   }
@@ -199,13 +200,15 @@ class _QuizRunnerState extends State<QuizRunner> {
     } else {
       label = Text(o, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: S.text(t.ink, 17, weight: FontWeight.w600));
     }
-    return Opacity(
+    return AnimatedOpacity(
+      duration: Motion.of(context, Motion.quick),
       opacity: answered && !correct && !wrong ? 0.55 : 1,
       child: Tap(
         onTap: answered ? null : () => _pick(o),
         label: o + (correct ? ', doğru' : (wrong ? ', yanlış' : '')),
         radius: 24,
-        child: Container(
+        child: AnimatedContainer(
+          duration: Motion.of(context, Motion.quick),
           padding: const EdgeInsets.symmetric(horizontal: 10),
           decoration: BoxDecoration(
             color: correct ? t.p.ok.withValues(alpha: 0.22) : (wrong ? t.p.bad.withValues(alpha: 0.2) : t.sel),

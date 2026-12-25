@@ -6,12 +6,12 @@ import '../state.dart';
 import '../theme.dart';
 import 'avatar.dart';
 import 'glass.dart';
+import 'motion.dart';
 
 /// Kenar menülü (tablet) düzen için yeterli genişlik.
 bool isWide(BuildContext context) => MediaQuery.sizeOf(context).width >= 1000;
 
-PageRoute<T> route<T>(Widget page, {bool fullscreen = false}) =>
-    MaterialPageRoute<T>(builder: (_) => page, fullscreenDialog: fullscreen);
+PageRoute<T> route<T>(Widget page, {bool fullscreen = false}) => motionRoute<T>(page, fullscreen: fullscreen);
 
 /// 道 logosu, köşesinde vurgu rengi kıvrımı.
 class LogoMark extends StatelessWidget {
@@ -133,7 +133,7 @@ class MasteryBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = AppScope.of(context).t;
     double f(int n) => total == 0 ? 0 : (n / total).clamp(0.0, 1.0).toDouble();
-    Widget part(double w, Color c) => FractionallySizedBox(alignment: Alignment.centerLeft, widthFactor: w, heightFactor: 1, child: DecoratedBox(decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(height))));
+    Widget part(double w, Color c) => TweenAnimationBuilder<double>(tween: Tween(end: w), duration: Motion.of(context), curve: Motion.curve, builder: (_, v, __) => FractionallySizedBox(alignment: Alignment.centerLeft, widthFactor: v, heightFactor: 1, child: DecoratedBox(decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(height)))));
     return ClipRRect(
       borderRadius: BorderRadius.circular(height / 2 + 1),
       child: SizedBox(
@@ -188,7 +188,8 @@ class Screen extends StatelessWidget {
         return CustomScrollView(slivers: [
           SliverPadding(
             padding: EdgeInsets.fromLTRB(side, wide ? 24 : 8, side, tail == null ? bottom : 12),
-            sliver: SliverList.list(children: [
+            // Kart yer değiştirince bulanık arka planı da yeniden çizilsin diye ayrı katman yok.
+            sliver: SliverList.list(addRepaintBoundaries: false, children: [
             Row(children: [
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

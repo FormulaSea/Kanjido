@@ -351,7 +351,7 @@ struct WriteView: View {
         Screen(title: "Yazılış", jp: "書", maxWidth: 720) {
             VStack(spacing: 16) {
                 modeBar(th)
-                info(item, k, th)
+                info(item, k, th).enter(item.c, x: 28, y: 0)
                 WritingPad(pad: pad, char: item.c, mode: mode, playKey: play)
                     .frame(maxWidth: 560)
                 ViewThatFits(in: .horizontal) {

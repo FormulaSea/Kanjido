@@ -7,6 +7,7 @@ import '../state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/glass.dart';
+import '../widgets/motion.dart';
 import 'kanji_detail.dart';
 import 'quiz.dart';
 import 'shell.dart';
@@ -189,7 +190,14 @@ class _LevelsScreenState extends State<LevelsScreen> {
             ]),
           ),
       ],
-      tail: SliverGrid.builder(
+      // Seviye değişince ızgara yumuşakça belirir.
+      tail: TweenAnimationBuilder<double>(
+        key: ValueKey(level),
+        tween: Tween(begin: 0, end: 1),
+        duration: Motion.of(context),
+        curve: Motion.curve,
+        builder: (_, v, grid) => SliverOpacity(opacity: v, sliver: grid),
+        child: SliverGrid.builder(
         itemCount: shown.length,
         gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: tile * 1.35, mainAxisSpacing: 8, crossAxisSpacing: 8, mainAxisExtent: tile * (app.gridReading != 0 && tile >= 58 ? 1.26 : 1.06)),
         itemBuilder: (context, i) {
@@ -209,7 +217,8 @@ class _LevelsScreenState extends State<LevelsScreen> {
                     label: '${k.c}, ${app.gridReading == 0 ? '' : '$kana, '}${k.meaning}, ${st.label}',
                     selected: _marking && st.isKnown,
                     radius: tile * 0.2,
-                    child: Container(
+                    child: AnimatedContainer(
+                      duration: Motion.of(context, Motion.quick),
                       decoration: BoxDecoration(
                         color: t.paper.withValues(alpha: 0.85),
                         borderRadius: BorderRadius.circular(tile * 0.2),
@@ -243,7 +252,7 @@ class _LevelsScreenState extends State<LevelsScreen> {
                     ),
                   );
                 },
-      ),
+      )),
     ));
   }
 }

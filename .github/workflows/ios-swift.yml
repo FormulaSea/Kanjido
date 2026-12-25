@@ -114,5 +114,6 @@ jobs:
           shot home -demo -bg torii -theme momiji
           shot levels -demo -tab levels
           shot write -demo -tab write
-          shot search -demo -lookup -q sirket
           shot review -demo -tab review
+          shot session -demo -session
+          shot quiz -demo -quiz -tab levels

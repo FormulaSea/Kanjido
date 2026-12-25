@@ -6,6 +6,7 @@ import 'package:flutter/rendering.dart';
 
 import '../state.dart';
 import '../theme.dart';
+import 'motion.dart';
 
 /// Cam yüzey, üstte ince parlak kenar (iOS Liquid Glass karşılığı), arkası bulanık.
 ///
@@ -174,8 +175,8 @@ class _BackdropSlice extends LeafRenderObjectWidget {
   const _BackdropSlice({required this.scope});
   final GlassBackdropState scope;
 
-  static List<ScrollPosition> _positions(BuildContext context) {
-    final out = <ScrollPosition>[];
+  static List<Listenable> _positions(BuildContext context) {
+    final out = <Listenable>[...MotionScope.of(context)];
     var s = Scrollable.maybeOf(context);
     while (s != null) {
       out.add(s.position);
@@ -194,9 +195,9 @@ class _BackdropSlice extends LeafRenderObjectWidget {
 class _RenderBackdropSlice extends RenderBox {
   _RenderBackdropSlice(this._scope, this._positions);
   GlassBackdropState _scope;
-  List<ScrollPosition> _positions;
+  List<Listenable> _positions;
 
-  void update(GlassBackdropState scope, List<ScrollPosition> positions) {
+  void update(GlassBackdropState scope, List<Listenable> positions) {
     if (attached) _unlisten();
     _scope = scope;
     _positions = positions;
@@ -433,7 +434,8 @@ class Pill extends StatelessWidget {
       label: label,
       selected: selected,
       radius: 999,
-      child: Container(
+      child: AnimatedContainer(
+        duration: Motion.of(context, Motion.quick),
         height: height,
         padding: EdgeInsets.symmetric(horizontal: expand ? 4 : 14),
         decoration: BoxDecoration(color: selected ? t.accent : t.soft, borderRadius: BorderRadius.circular(999)),
@@ -457,26 +459,44 @@ class Segments<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = AppScope.of(context).t;
-    final row = Row(children: [
-      for (final (v, label) in options)
-        Expanded(
-          child: Tap(
-            onTap: () => onChanged(v),
-            label: label,
-            selected: v == value,
-            radius: 999,
-            child: Container(
-              height: 36,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: v == value ? (t.p.dark ? Colors.white.withValues(alpha: 0.16) : t.paper) : null,
-                borderRadius: BorderRadius.circular(999),
-                boxShadow: v == value && !t.p.dark ? [BoxShadow(color: Colors.black.withValues(alpha: 0.08), blurRadius: 6, offset: const Offset(0, 2))] : null,
+    final index = options.indexWhere((o) => o.$1 == value);
+    final n = options.length;
+    final row = Stack(children: [
+      if (index >= 0)
+        Positioned.fill(
+          child: AnimatedAlign(
+            duration: Motion.of(context),
+            curve: Motion.curve,
+            alignment: Alignment(n < 2 ? 0 : index * 2 / (n - 1) - 1, 0),
+            child: FractionallySizedBox(
+              widthFactor: 1 / n,
+              heightFactor: 1,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: t.p.dark ? Colors.white.withValues(alpha: 0.16) : t.paper,
+                  borderRadius: BorderRadius.circular(999),
+                  boxShadow: t.p.dark ? null : [BoxShadow(color: Colors.black.withValues(alpha: 0.08), blurRadius: 6, offset: const Offset(0, 2))],
+                ),
               ),
-              child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: S.text(t.ink, 13.5, weight: v == value ? FontWeight.w600 : FontWeight.w400)),
             ),
           ),
         ),
+      Row(children: [
+        for (final (v, label) in options)
+          Expanded(
+            child: Tap(
+              onTap: () => onChanged(v),
+              label: label,
+              selected: v == value,
+              radius: 999,
+              child: Container(
+                height: 36,
+                alignment: Alignment.center,
+                child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: S.text(t.ink, 13.5, weight: v == value ? FontWeight.w600 : FontWeight.w400)),
+              ),
+            ),
+          ),
+      ]),
     ]);
     final box = Container(padding: EdgeInsets.all(glass ? 4 : 3), decoration: BoxDecoration(color: t.soft, borderRadius: BorderRadius.circular(999)), child: row);
     // Camın üstüne de koyu zemin: seçili beyaz parça beyaz camda kaybolmasın.

@@ -36,6 +36,7 @@ struct RootView: View {
             Scenery(p: th.p, accent: th.accent, showPath: nav.tab == .today && store.onboarded,
                     progress: progress, level: store.s.level, style: store.s.background)
                 .opacity(nav.tab == .today || !store.onboarded ? 1 : 0.55)
+                .animation(Motion.normal, value: nav.tab)
                 .ignoresSafeArea()
             if !store.onboarded {
                 WelcomeView()
@@ -73,7 +74,11 @@ struct RootView: View {
         return list.isEmpty ? 0 : Double(store.knownIn(store.s.level)) / Double(list.count)
     }
 
-    @ViewBuilder private var content: some View {
+    private var content: some View {
+        tabContent.enter(nav.tab, x: nav.forward ? 28 : -28, y: 0)
+    }
+
+    @ViewBuilder private var tabContent: some View {
         switch nav.tab {
         case .today: TodayView()
         case .levels: LevelsView()
@@ -109,6 +114,7 @@ struct LogoMark: View {
 struct Sidebar: View {
     @EnvironmentObject var store: Store
     @EnvironmentObject var nav: Nav
+    @Namespace private var space
 
     var body: some View {
         let th = store.theme
@@ -133,7 +139,7 @@ struct Sidebar: View {
                     }
                     .padding(.horizontal, 14)
                     .frame(height: 48)
-                    .background(sel ? th.sel : Color.clear, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .background { if sel { RoundedRectangle(cornerRadius: 16, style: .continuous).fill(th.sel).matchedGeometryEffect(id: "sel", in: space) } }
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.hit)
@@ -161,6 +167,7 @@ struct Sidebar: View {
         }
         .foregroundStyle(th.ink)
         .padding(.horizontal, 12).padding(.vertical, 18)
+        .animation(Motion.slide, value: nav.tab)
         .frame(width: 240)
         .glassCard(32)
     }
@@ -170,6 +177,7 @@ struct Sidebar: View {
 struct TabBar: View {
     @EnvironmentObject var store: Store
     @EnvironmentObject var nav: Nav
+    @Namespace private var space
     var body: some View {
         let th = store.theme
         HStack(spacing: 4) {
@@ -186,13 +194,14 @@ struct TabBar: View {
                     .foregroundStyle(sel ? th.accent : th.ink)
                     .frame(maxWidth: .infinity)
                     .frame(height: 52)
-                    .background(sel ? th.sel : Color.clear, in: Capsule())
+                    .background { if sel { Capsule().fill(th.sel).matchedGeometryEffect(id: "sel", in: space) } }
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.hit)
                 .accessibilityAddTraits(sel ? .isSelected : [])
             }
         }
+        .animation(Motion.slide, value: nav.tab)
         .padding(6)
         .glassCapsule()
         .padding(.horizontal, 16)

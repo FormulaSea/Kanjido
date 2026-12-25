@@ -10,6 +10,7 @@ import '../svg_path.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/glass.dart';
+import '../widgets/motion.dart';
 import '../widgets/kanji_strokes.dart';
 import '../widgets/readings.dart';
 import 'lookup_screen.dart';
@@ -527,7 +528,8 @@ class _WriteScreenState extends State<WriteScreen> {
       label: '$c${r == null ? '' : ', ${r.title}'}',
       selected: sel,
       radius: 18,
-      child: Container(
+      child: AnimatedContainer(
+        duration: Motion.of(context, Motion.quick),
         width: 68,
         height: 72,
         decoration: BoxDecoration(
@@ -592,7 +594,7 @@ class _WriteScreenState extends State<WriteScreen> {
       onProfile: () => Nav.profile(context),
       children: [
         _modeBar(t),
-        _info(k, reason, t),
+        Enter(key: ValueKey('info${k.c}'), from: const Offset(28, 0), child: _info(k, reason, t)),
         AspectRatio(aspectRatio: 1, child: WritingPad(pad: pad, char: k.c, mode: mode, playKey: play)),
         Center(child: FittedBox(fit: BoxFit.scaleDown, child: _toolbar(t))),
         if (queue.length > 1)

@@ -346,7 +346,12 @@ enum Tab: Int, CaseIterable {
 
 /// Gezinme durumu.
 final class Nav: ObservableObject {
-    @Published var tab: Tab = .today
+    @Published var tab: Tab = .today {
+        willSet { forward = Nav.order(newValue) >= Nav.order(tab) }
+    }
+    /// Sekme geçişinin yönü (çubuktaki sıraya göre).
+    private(set) var forward = true
+    private static func order(_ t: Tab) -> Int { Tab.allCases.firstIndex(of: t) ?? 0 }
     @Published var detail: CharID? = nil
     @Published var showSession = false
     @Published var showProfile = false

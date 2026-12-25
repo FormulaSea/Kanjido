@@ -46,7 +46,8 @@ struct SessionView: View {
                             if let note = s.note, s.step <= .learn {
                                 Text(note).font(.system(size: 13)).foregroundStyle(th.muted)
                             }
-                            stepBody(s, th)
+                            VStack(alignment: .leading, spacing: 16) { stepBody(s, th) }
+                                .enter(s.step, x: 28, y: 0)
                         }
                     }
                     .frame(maxWidth: 820, alignment: .leading)
@@ -104,6 +105,7 @@ struct SessionView: View {
                     .accessibilityAddTraits(now ? .isSelected : [])
                 }
             }
+            .animation(Motion.slide, value: step)
             .padding(6)
             .glassCapsule()
             Spacer(minLength: 0)
@@ -157,6 +159,7 @@ struct SessionView: View {
                 .padding(24)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .glassCard(34)
+                .enter(k.c, x: 28, y: 0)
             Button("Zaten biliyorum") {
                 guard let s = store.skipInSession(k.c) else { return }
                 ses = s
@@ -189,6 +192,7 @@ struct SessionView: View {
                 Readings(k: k, maxKun: 2, maxOn: 2)
             }
             .padding(20).frame(maxWidth: .infinity, alignment: .leading).glassCard(30)
+            .enter(k.c, x: 28, y: 0)
             WritingPad(pad: pad, char: k.c, mode: .guided)
                 .frame(maxWidth: 520)
                 .frame(maxWidth: .infinity)

@@ -7,6 +7,7 @@ import '../update.dart';
 import '../widgets/avatar.dart';
 import '../widgets/common.dart';
 import '../widgets/glass.dart';
+import '../widgets/motion.dart';
 import '../widgets/scenery.dart';
 import 'levels.dart';
 import 'profile.dart';
@@ -77,6 +78,9 @@ class Shell extends StatefulWidget {
 }
 
 class _ShellState extends State<Shell> {
+  AppTab _last = Nav.tab.value;
+  double _dir = 0;
+
   @override
   void initState() {
     super.initState();
@@ -96,8 +100,14 @@ class _ShellState extends State<Shell> {
     return ValueListenableBuilder<AppTab>(
       valueListenable: Nav.tab,
       builder: (context, tab, _) {
-        final body = KeyedSubtree(
+        // Sekme, çubuktaki yönüne göre sağdan ya da soldan gelir.
+        if (tab != _last) {
+          _dir = tab.index > _last.index ? 1 : -1;
+          _last = tab;
+        }
+        final body = Enter(
           key: ValueKey(tab),
+          from: Offset(28 * _dir, 0),
           child: switch (tab) {
             AppTab.levels => const LevelsScreen(),
             AppTab.review => const ReviewScreen(),
@@ -110,7 +120,7 @@ class _ShellState extends State<Shell> {
         );
         if (isWide(context)) {
           return Row(children: [
-            SafeArea(right: false, child: Padding(padding: const EdgeInsets.fromLTRB(16, 16, 0, 16), child: Sidebar(key: ValueKey(tab)))),
+            SafeArea(right: false, child: Padding(padding: const EdgeInsets.fromLTRB(16, 16, 0, 16), child: Sidebar(tab: tab))),
             Expanded(child: body),
           ]);
         }
@@ -125,7 +135,7 @@ class _ShellState extends State<Shell> {
               child: body,
             ),
           ),
-          Positioned(left: 16, right: 16, bottom: safe + 6, child: TabBarGlass(key: ValueKey(tab))),
+          Positioned(left: 16, right: 16, bottom: safe + 6, child: TabBarGlass(tab: tab)),
         ]);
       },
     );
@@ -134,7 +144,8 @@ class _ShellState extends State<Shell> {
 
 /// Tablet: yüzen cam kenar menüsü.
 class Sidebar extends StatelessWidget {
-  const Sidebar({super.key});
+  const Sidebar({super.key, required this.tab});
+  final AppTab tab;
 
   @override
   Widget build(BuildContext context) {
@@ -157,22 +168,23 @@ class Sidebar extends StatelessWidget {
               Text('漢字道', style: S.mincho(t.muted, size: 12)),
             ]),
           ),
-          for (final tab in AppTab.values)
+          for (final item in AppTab.values)
             Padding(
               padding: const EdgeInsets.only(bottom: 6),
               child: Tap(
-                onTap: () => Nav.go(tab),
-                label: tab.title,
-                selected: Nav.tab.value == tab,
-                child: Container(
+                onTap: () => Nav.go(item),
+                label: item.title,
+                selected: tab == item,
+                child: AnimatedContainer(
+                  duration: Motion.of(context, Motion.quick),
                   height: 48,
                   padding: const EdgeInsets.symmetric(horizontal: 14),
-                  decoration: BoxDecoration(color: Nav.tab.value == tab ? t.sel : null, borderRadius: BorderRadius.circular(16)),
+                  decoration: BoxDecoration(color: tab == item ? t.sel : t.sel.withValues(alpha: 0), borderRadius: BorderRadius.circular(16)),
                   child: Row(children: [
-                    SizedBox(width: 24, child: Icon(tab.icon, size: 20, color: Nav.tab.value == tab ? t.accent : t.muted)),
+                    SizedBox(width: 24, child: Icon(item.icon, size: 20, color: tab == item ? t.accent : t.muted)),
                     const SizedBox(width: 12),
-                    Expanded(child: Text(tab.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: S.text(t.ink, 16, weight: Nav.tab.value == tab ? FontWeight.w600 : FontWeight.w400))),
-                    Text(tab.jp, style: S.mincho(t.muted, size: 12)),
+                    Expanded(child: Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: S.text(t.ink, 16, weight: tab == item ? FontWeight.w600 : FontWeight.w400))),
+                    Text(item.jp, style: S.mincho(t.muted, size: 12)),
                   ]),
                 ),
               ),
@@ -206,7 +218,8 @@ class Sidebar extends StatelessWidget {
 
 /// Telefon: yüzen cam sekme çubuğu.
 class TabBarGlass extends StatelessWidget {
-  const TabBarGlass({super.key});
+  const TabBarGlass({super.key, required this.tab});
+  final AppTab tab;
   static const height = 64.0;
 
   @override
@@ -216,28 +229,42 @@ class TabBarGlass extends StatelessWidget {
       stadium: true,
       floating: true,
       padding: const EdgeInsets.all(6),
-      child: Row(children: [
-        for (final tab in AppTab.values)
+      child: Stack(children: [
+        // Seçim kapsülü yeni sekmeye kayar.
+        Positioned.fill(
+          child: AnimatedAlign(
+            duration: Motion.of(context),
+            curve: Motion.curve,
+            alignment: Alignment(tab.index * 2 / (AppTab.values.length - 1) - 1, 0),
+            child: FractionallySizedBox(
+              widthFactor: 1 / AppTab.values.length,
+              heightFactor: 1,
+              child: DecoratedBox(decoration: BoxDecoration(color: t.sel, borderRadius: BorderRadius.circular(999))),
+            ),
+          ),
+        ),
+        Row(children: [
+        for (final item in AppTab.values)
           Expanded(
             child: Tap(
-              onTap: () => Nav.go(tab),
-              label: tab.title,
-              selected: Nav.tab.value == tab,
+              onTap: () => Nav.go(item),
+              label: item.title,
+              selected: tab == item,
               radius: 999,
-              child: Container(
+              child: SizedBox(
                 height: 52,
-                decoration: BoxDecoration(color: Nav.tab.value == tab ? t.sel : null, borderRadius: BorderRadius.circular(999)),
                 child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  Icon(tab.icon, size: 20, color: Nav.tab.value == tab ? t.accent : t.ink),
+                  Icon(item.icon, size: 20, color: tab == item ? t.accent : t.ink),
                   const SizedBox(height: 3),
                   FittedBox(
                     fit: BoxFit.scaleDown,
-                    child: Text(tab.title, maxLines: 1, style: S.text(Nav.tab.value == tab ? t.accent : t.ink, 11, weight: Nav.tab.value == tab ? FontWeight.w600 : FontWeight.w400)),
+                    child: Text(item.title, maxLines: 1, style: S.text(tab == item ? t.accent : t.ink, 11, weight: tab == item ? FontWeight.w600 : FontWeight.w400)),
                   ),
                 ]),
               ),
             ),
           ),
+        ]),
       ]),
     );
   }

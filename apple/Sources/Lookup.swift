@@ -296,7 +296,7 @@ struct LookupView: View {
         let isOpen = open == w.id
         return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 4) {
-                Button { open = isOpen ? nil : w.id } label: {
+                Button { withAnimation(Motion.normal) { open = isOpen ? nil : w.id } } label: {
                     HStack(spacing: 10) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(w.w).font(.kanji(21))

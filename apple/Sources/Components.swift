@@ -471,6 +471,8 @@ struct MasteryBar: View {
         }
         .frame(height: 6)
         .clipShape(Capsule())
+        .animation(Motion.normal, value: known)
+        .animation(Motion.normal, value: learning)
         .accessibilityHidden(true)
     }
 }

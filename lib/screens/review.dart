@@ -7,6 +7,7 @@ import '../state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/glass.dart';
+import '../widgets/motion.dart';
 import '../widgets/readings.dart';
 import '../widgets/ruby.dart';
 import 'shell.dart';
@@ -74,7 +75,7 @@ class _ReviewDeckState extends State<ReviewDeck> {
               Row(children: [Dot(color), const SizedBox(width: 5), Flexible(child: Text(label, style: S.text(t.muted, 13)))]),
             ]),
           );
-      return Glass(
+      return Enter(key: const ValueKey('done'), child: Glass(
         radius: 32,
         padding: const EdgeInsets.all(26),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -94,7 +95,7 @@ class _ReviewDeckState extends State<ReviewDeck> {
             TintButton('Devam', big: true, expand: true, onTap: () => widget.onDone!(_reviewed)),
           ],
         ]),
-      );
+      ));
     }
 
     final c = _queue[_idx];
@@ -134,16 +135,17 @@ class _ReviewDeckState extends State<ReviewDeck> {
       Row(children: [
         Text('${_idx + 1} / ${_queue.length}', style: S.text(t.ink, 14, weight: FontWeight.w600)),
         const SizedBox(width: 10),
-        Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(3), child: LinearProgressIndicator(value: _idx / _queue.length, minHeight: 6, backgroundColor: t.soft, color: t.accent))),
+        Expanded(child: SmoothProgress(value: _idx / _queue.length, color: t.accent, background: t.soft)),
       ]),
       const SizedBox(height: 16),
-      Glass(
+      Enter(key: ValueKey('card$_idx'), from: const Offset(28, 0), child: Glass(
         radius: 34,
         padding: const EdgeInsets.all(26),
-        child: Column(children: [
+        child: Grow(child: Column(children: [
           Kicker(card == null || card.reps == 0 ? 'Yeni' : 'N${k?.lv ?? 5}'),
           Text(c, style: S.kanji(t.ink, 120).copyWith(height: 1.2)),
-          if (_revealed && k != null) ...[
+          if (_revealed && k != null)
+            Enter(key: const ValueKey('answer'), from: const Offset(0, 8), child: Column(children: [
             Divider(height: 20, color: t.ink.withValues(alpha: 0.12)),
             Text(k.meaning, textAlign: TextAlign.center, style: S.title(t.ink, 26)),
             const SizedBox(height: 10),
@@ -170,9 +172,9 @@ class _ReviewDeckState extends State<ReviewDeck> {
               const SizedBox(height: 3),
               Text(sentence.tr, textAlign: TextAlign.center, style: S.serifItalic(t.muted).copyWith(fontSize: 14)),
             ],
-          ],
-        ]),
-      ),
+          ])),
+        ])),
+      )),
       const SizedBox(height: 16),
       if (!_revealed)
         TintButton('Göster', big: true, expand: true, onTap: () {
@@ -180,13 +182,13 @@ class _ReviewDeckState extends State<ReviewDeck> {
           if (app.autoSpeak && k != null) Speech.say(Speech.primaryReading(k), context: context);
         })
       else
-        Row(children: [
+        Enter(key: ValueKey('marks$_idx'), child: Row(children: [
           markButton(Mark.again, 'Bilemedim', t.p.bad),
           const SizedBox(width: 10),
           markButton(Mark.hard, 'Emin değilim', t.p.warn),
           const SizedBox(width: 10),
           markButton(Mark.good, 'Bildim', t.p.ok),
-        ]),
+        ])),
     ]);
   }
 }

@@ -208,4 +208,14 @@ void main() {
     expect(find.text('Kanji detayı'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('hareket azaltılmışsa geçişler anında biter', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await boot(tester, const Size(720, 1520), 2);
+    Nav.go(AppTab.levels);
+    await tester.pump();
+    final fade = tester.widget<FadeTransition>(find.ancestor(of: find.text('Seviyeler').first, matching: find.byType(FadeTransition)).first);
+    expect(fade.opacity.value, 1);
+  });
 }

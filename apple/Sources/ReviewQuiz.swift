@@ -71,6 +71,7 @@ struct ReviewDeck: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(26)
             .glassCard(32)
+            .enter("done")
         } else {
             card(queue[idx], th)
         }
@@ -94,8 +95,8 @@ struct ReviewDeck: View {
         let now = Date()
         VStack(spacing: 16) {
             HStack(spacing: 10) {
-                Text("\(idx + 1) / \(queue.count)").font(.system(size: 13, weight: .semibold, design: .monospaced)).foregroundStyle(th.muted)
-                ProgressView(value: Double(idx), total: Double(max(queue.count, 1))).tint(th.accent)
+                Text("\(idx + 1) / \(queue.count)").font(.system(size: 14, weight: .semibold)).monospacedDigit()
+                ProgressView(value: Double(idx), total: Double(max(queue.count, 1))).tint(th.accent).animation(Motion.normal, value: idx)
             }
             VStack(spacing: 10) {
                 Kicker(text: (srs?.reps ?? 0) == 0 ? "Yeni" : "N\(k?.lv ?? 5)")
@@ -123,10 +124,11 @@ struct ReviewDeck: View {
             .frame(maxWidth: .infinity)
             .padding(26)
             .glassCard(34)
+            .enter(idx, x: 28, y: 0)
 
             if !revealed {
                 Button("Göster") {
-                    revealed = true
+                    withAnimation(Motion.normal) { revealed = true }
                     if store.s.autoSpeak, let k { Speech.say(Db.primaryReading(k)) }
                 }
                 .buttonStyle(TintButtonStyle(color: th.accent, big: true, expand: true))
@@ -136,6 +138,7 @@ struct ReviewDeck: View {
                     markButton(.hard, "Emin değilim", th.warn, srs, now, th)
                     markButton(.good, "Bildim", th.ok, srs, now, th)
                 }
+                .enter("marks\(idx)")
             }
         }
     }
@@ -181,7 +184,7 @@ struct QuizRunner: View {
 
     private func pick(_ o: String, _ q: Question) {
         guard picked == nil else { return }
-        picked = o
+        withAnimation(Motion.quick) { picked = o }
         if o == q.answer {
             score += 1
             store.strong(q.kanji.map { String($0) }) // doğru cevap ustalık için o günü sayar
@@ -232,6 +235,7 @@ struct QuizRunner: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(26)
         .glassCard(32)
+        .enter("result")
     }
 
     @ViewBuilder private func question(_ q: Question, _ total: Int, _ th: Theme) -> some View {
@@ -246,8 +250,8 @@ struct QuizRunner: View {
         }()
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 10) {
-                Text("\(idx + 1) / \(total)").font(.system(size: 13, weight: .semibold, design: .monospaced)).foregroundStyle(th.muted)
-                ProgressView(value: Double(idx), total: Double(total)).tint(th.accent)
+                Text("\(idx + 1) / \(total)").font(.system(size: 14, weight: .semibold)).monospacedDigit()
+                ProgressView(value: Double(idx), total: Double(total)).tint(th.accent).animation(Motion.normal, value: idx)
                 Text("\(score) ✓").font(.system(size: 13, weight: .semibold, design: .monospaced)).foregroundStyle(th.ok)
             }
             VStack(alignment: .leading, spacing: 14) {
@@ -289,6 +293,7 @@ struct QuizRunner: View {
             }
             .padding(26)
             .glassCard(34)
+            .enter(idx, x: 28, y: 0)
 
             if answered {
                 Button(idx == total - 1 ? "Sonucu gör" : "Sonraki") {

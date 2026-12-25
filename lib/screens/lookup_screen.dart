@@ -7,6 +7,7 @@ import '../state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/glass.dart';
+import '../widgets/motion.dart';
 import '../widgets/ruby.dart';
 import 'kanji_detail.dart';
 
@@ -141,7 +142,7 @@ class _WordRow extends StatelessWidget {
     final example = open ? Lookup.exampleFor(w) : null;
     return DecoratedBox(
       decoration: BoxDecoration(border: Border(bottom: BorderSide(color: t.line))),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      child: Grow(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Expanded(
             child: Tap(
@@ -169,7 +170,7 @@ class _WordRow extends StatelessWidget {
           IconButton(tooltip: '${w.r}, dinle', icon: Icon(Icons.volume_up_outlined, size: 20, color: t.muted), onPressed: () => Speech.say(w.r, context: context)),
         ]),
         if (open)
-          Padding(
+          Enter(from: const Offset(0, 6), child: Padding(
             padding: const EdgeInsets.only(bottom: 14),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               if (example != null) ...[
@@ -183,8 +184,8 @@ class _WordRow extends StatelessWidget {
                   if (Db.get(c) case final k?) Pill('$c  ${k.shortMeaning}', selected: false, onTap: () => Navigator.of(context).push(route(KanjiDetailScreen(char: c)))),
               ]),
             ]),
-          ),
-      ]),
+          )),
+      ])),
     );
   }
 }

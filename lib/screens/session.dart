@@ -9,6 +9,7 @@ import '../state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/glass.dart';
+import '../widgets/motion.dart';
 import '../widgets/readings.dart';
 import '../widgets/scenery.dart';
 import 'kanji_detail.dart';
@@ -126,7 +127,7 @@ class _SessionScreenState extends State<SessionScreen> {
                       Text(_s.note!, style: S.text(t.muted, 13)),
                       const SizedBox(height: 12),
                     ],
-                    _body(t),
+                    Enter(key: ValueKey(_s.step), from: const Offset(28, 0), child: _body(t)),
                   ],
                 );
               }),
@@ -151,10 +152,12 @@ class _SessionScreenState extends State<SessionScreen> {
               selected: s == step,
               label: label,
               child: ExcludeSemantics(
-                child: Container(
+                child: AnimatedContainer(
+                  duration: Motion.of(context),
+                  curve: Motion.curve,
                   height: 40,
                   padding: const EdgeInsets.symmetric(horizontal: 12),
-                  decoration: BoxDecoration(color: s == step ? t.sel : null, borderRadius: BorderRadius.circular(999)),
+                  decoration: BoxDecoration(color: s == step ? t.sel : t.sel.withValues(alpha: 0), borderRadius: BorderRadius.circular(999)),
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
                     if (s.index < step.index) Icon(Icons.check_circle, size: 18, color: t.accent) else Text(jp, style: S.mincho(s == step ? t.accent : t.muted, size: 13)),
                     if (s == step || wide) ...[
@@ -210,7 +213,8 @@ class _SessionScreenState extends State<SessionScreen> {
         Kicker(label),
         const Spacer(),
         for (var j = 0; j < n; j++)
-          Container(
+          AnimatedContainer(
+            duration: Motion.of(context),
             width: 16,
             height: 4,
             margin: const EdgeInsets.only(left: 6),
@@ -228,7 +232,7 @@ class _SessionScreenState extends State<SessionScreen> {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _counter('Yeni kanji', list.length, t),
       const SizedBox(height: 16),
-      Glass(radius: 34, padding: const EdgeInsets.all(24), child: KanjiLesson(key: ValueKey(k.c), kanji: k, autoplay: true, compact: true)),
+      Enter(key: ValueKey('card${k.c}'), from: const Offset(28, 0), child: Glass(radius: 34, padding: const EdgeInsets.all(24), child: KanjiLesson(key: ValueKey(k.c), kanji: k, autoplay: true, compact: true))),
       const SizedBox(height: 16),
       GlassButton('Zaten biliyorum', expand: true, onTap: () {
         final app = AppScope.read(context);
@@ -265,7 +269,7 @@ class _SessionScreenState extends State<SessionScreen> {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _counter('Yazılış', list.length, t),
       const SizedBox(height: 16),
-      Glass(
+      Enter(key: ValueKey('info${k.c}'), from: const Offset(28, 0), child: Glass(
         radius: 30,
         padding: const EdgeInsets.all(20),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -277,7 +281,7 @@ class _SessionScreenState extends State<SessionScreen> {
           const SizedBox(height: 12),
           Readings(kanji: k, maxKun: 2, maxOn: 2),
         ]),
-      ),
+      )),
       const SizedBox(height: 16),
       Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 520), child: AspectRatio(aspectRatio: 1, child: WritingPad(pad: pad, char: k.c, mode: WriteMode.guided)))),
       const SizedBox(height: 16),

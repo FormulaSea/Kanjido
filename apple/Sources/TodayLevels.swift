@@ -210,6 +210,7 @@ struct LevelsView: View {
                         .accessibilityLabel("\(k.c), \(r.map { $0.kana + ", " } ?? "")\(k.meaning), \(st.label)")
                     }
                 }
+                .enter(level)
             }
             .padding(20)
             .glassCard(30)
@@ -243,11 +244,11 @@ struct LevelsView: View {
                 }
             }
             HStack(spacing: 10) {
-                pill(marking ? "Seçimi bitir" : "Bildiklerimi seç", marking ? "checkmark" : "checklist", on: marking, th) { marking.toggle() }
+                pill(marking ? "Seçimi bitir" : "Bildiklerimi seç", marking ? "checkmark" : "checklist", on: marking, th) { withAnimation(Motion.quick) { marking.toggle() } }
                 if marking {
                     pill("Tümünü biliyorum", nil, on: false, th) { confirmAll = true }.disabled(learned >= total)
                 } else {
-                    pill(store.s.hideLearned ? "Bilinenleri göster" : "Bilinenleri gizle", store.s.hideLearned ? "eye" : "eye.slash", on: store.s.hideLearned, th) { store.s.hideLearned.toggle() }
+                    pill(store.s.hideLearned ? "Bilinenleri göster" : "Bilinenleri gizle", store.s.hideLearned ? "eye" : "eye.slash", on: store.s.hideLearned, th) { withAnimation(Motion.normal) { store.s.hideLearned.toggle() } }
                 }
             }
             if marking {
